@@ -77,11 +77,58 @@ func _build_high_hazard() -> void:
 			_add_cone(Vector3(lane_x + (i - 1) * 0.23, 1.88, 0), Vector3(0.16, 0.42, 0.2), phase_color, true)
 
 func _add_totem(x: float) -> void:
-	var body_color := Color("#39495a")
-	_add_box(Vector3(x, 1.32, 0), Vector3(0.96, 2.64, 0.94), body_color, 0.55, 0.38)
-	_add_box(Vector3(x, 2.68, 0.0), Vector3(1.02, 0.12, 1.0), phase_color, 0.45, 0.26)
-	_add_box(Vector3(x, 1.34, 0.49), Vector3(0.68, 0.09, 0.035), Color("#ffdb72"), 0.2, 0.25)
-	_add_box(Vector3(x, 0.13, 0), Vector3(1.02, 0.18, 1.0), Color("#18212d"), 0.8, 0.3)
+	var body_color := Color("#303947")
+	_add_box(Vector3(x, 1.32, 0), Vector3(0.98, 2.64, 0.98), body_color, 0.38, 0.62)
+	_add_box(Vector3(x, 2.68, 0.0), Vector3(1.04, 0.13, 1.04), phase_color, 0.52, 0.24, true)
+	_add_box(Vector3(x, 0.13, 0), Vector3(1.06, 0.2, 1.04), Color("#111a25"), 0.86, 0.28)
+	_add_box(Vector3(x, 1.35, 0.505), Vector3(0.78, 1.72, 0.055), Color("#18202b"), 0.7, 0.3)
+	_add_box(Vector3(x, 1.35, 0.54), Vector3(0.68, 1.56, 0.035), Color("#4a2530"), 0.42, 0.34)
+
+	# Rosto 3D do monstro, inspirado na face desenhada no obstáculo original.
+	for side in [-1.0, 1.0]:
+		var eye_x := x + side * 0.19
+		_add_sphere(Vector3(eye_x, 1.73, 0.585), Vector3(0.155, 0.19, 0.07), Color("#0b1018"), 0.3, 0.24)
+		_add_sphere(Vector3(eye_x, 1.74, 0.63), Vector3(0.105, 0.135, 0.055), phase_color, 0.15, 0.2, true)
+		_add_sphere(Vector3(eye_x + side * 0.018, 1.75, 0.665), Vector3(0.04, 0.065, 0.025), Color("#fff5db"), 0.05, 0.18, true)
+		var brow := _add_box_instance(Vector3(eye_x, 1.94, 0.59), Vector3(0.29, 0.105, 0.085), Color("#141c27"), 0.35, 0.32)
+		brow.rotation.z = -side * 0.22
+
+	# Nariz chanfrado e boca funda com dentes.
+	_add_sphere(Vector3(x, 1.42, 0.62), Vector3(0.12, 0.16, 0.1), Color("#8c4a2e"), 0.22, 0.38)
+	_add_box(Vector3(x, 0.91, 0.59), Vector3(0.57, 0.39, 0.09), Color("#090d14"), 0.15, 0.24)
+	for tooth in range(5):
+		var tx := x - 0.22 + float(tooth) * 0.11
+		_add_cone(Vector3(tx, 1.025, 0.66), Vector3(0.105, 0.17, 0.08), Color("#f5e8cf"), true)
+		_add_cone(Vector3(tx, 0.79, 0.66), Vector3(0.09, 0.14, 0.075), Color("#c9d2dc"))
+	_add_box(Vector3(x, 0.57, 0.56), Vector3(0.46, 0.055, 0.04), phase_color, 0.2, 0.25, true)
+
+	# Fissuras luminosas e marcas de desgaste sobre a pedra.
+	var crack_a := _add_box_instance(Vector3(x - 0.29, 2.2, 0.57), Vector3(0.035, 0.38, 0.035), phase_color, 0.1, 0.38, true)
+	crack_a.rotation.z = -0.42
+	var crack_b := _add_box_instance(Vector3(x + 0.29, 1.18, 0.57), Vector3(0.03, 0.31, 0.035), phase_color, 0.1, 0.38, true)
+	crack_b.rotation.z = 0.55
+
+func _add_sphere(pos: Vector3, size: Vector3, color: Color, metallic: float, roughness: float, emissive: bool = false) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = pos
+	instance.scale = size
+	instance.material_override = _material(color, metallic, roughness, emissive)
+	add_child(instance)
+	return instance
+
+func _add_box_instance(pos: Vector3, size: Vector3, color: Color, metallic: float = 0.4, roughness: float = 0.4, emissive: bool = false) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = _material(color, metallic, roughness, emissive)
+	add_child(instance)
+	return instance
 
 func _add_spike_wall(x: float, low: bool) -> void:
 	var y := 0.36 if low else 1.22
