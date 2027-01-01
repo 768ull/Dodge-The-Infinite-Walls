@@ -121,7 +121,6 @@ jobs:
           path: |
             build/*.apk
             godot/.godot/editor/imported/
-            godot/assets/dodge_icon_ai_source.png
             godot/assets/dodge_icon_original.png
             godot/assets/dodge_icon_modern.png
             godot/assets/dodge_icon_foreground.png

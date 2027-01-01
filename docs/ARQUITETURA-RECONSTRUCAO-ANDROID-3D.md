@@ -156,7 +156,7 @@ Cada execução do juiz deverá produzir um relatório com itens aprovados, falh
 
 ## 6. Ícone Android
 
-O ZIP existente inclui recursos Android em diferentes densidades e arquivos de adaptive icon, além de imagens próprias de PWA. A variante moderna foi redesenhada a partir do rosto original e será usada como arte principal; a imagem original e os mipmaps antigos permanecem guardados para comparação. O trabalho é:
+O ZIP existente inclui recursos Android em diferentes densidades e arquivos de adaptive icon, além de imagens próprias de PWA. A variante moderna recebe apenas um polimento leve de cor, contraste e nitidez; a imagem original e os mipmaps antigos permanecem guardados para comparação. O trabalho é:
 
 - Identificar visualmente a arte original e preservá-la como base.
 - Melhorar acabamento, contraste, contorno, luz e pequenos detalhes sem trocar o símbolo principal.

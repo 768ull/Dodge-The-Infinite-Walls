@@ -24,7 +24,7 @@ Na raiz do repositório, execute:
 python tools/prepare_android_assets.py
 ```
 
-Isso extrai o PNG de loja original, usa `godot/assets/dodge_icon_ai_source.png` como arte modernizada e gera os ícones adaptativos Android. O original não é sobrescrito; os mipmaps antigos ficam preservados em `assets/android_original/`.
+Isso extrai o PNG de loja original, aplica um polimento leve sem alterar o desenho e gera os ícones adaptativos Android. O original não é sobrescrito; os mipmaps antigos ficam preservados em `assets/android_original/`.
 
 ## Abrir o projeto
 
