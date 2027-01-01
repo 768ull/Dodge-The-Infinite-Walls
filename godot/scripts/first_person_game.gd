@@ -61,6 +61,11 @@ var swipe_start := Vector2.ZERO
 var swipe_active := false
 var settings_file := ConfigFile.new()
 
+const AUDIO_SAMPLE_RATE := 22050
+const AUDIO_CHANNEL_COUNT := 8
+var audio_players: Array[AudioStreamPlayer] = []
+var next_audio_channel := 0
+
 var top_stats: PanelContainer
 var phase_label: Label
 var wall_label: Label
@@ -83,11 +88,149 @@ func _ready() -> void:
 	catalog = PatternCatalogScript.new()
 	_load_settings()
 	_build_ui()
+	_setup_audio()
 	_init_sparks()
 	_generate_walls()
 	_show_menu()
 	set_process(true)
 	queue_redraw()
+
+
+func _setup_audio() -> void:
+	audio_players.clear()
+	for channel_index in range(AUDIO_CHANNEL_COUNT):
+		var player := AudioStreamPlayer.new()
+		player.name = "AudioChannel%d" % channel_index
+		player.bus = "Master"
+		add_child(player)
+		audio_players.append(player)
+
+func _make_tone_stream(frequency: float, duration: float, waveform: String = "triangle", volume: float = 0.3, slide_to: float = -1.0, delay: float = 0.0) -> AudioStreamWAV:
+	var tone_duration := maxf(0.03, duration)
+	var delay_samples := maxi(0, int(round(maxf(0.0, delay) * AUDIO_SAMPLE_RATE)))
+	var tone_samples := maxi(1, int(ceil(tone_duration * AUDIO_SAMPLE_RATE)))
+	var sample_count := delay_samples + tone_samples
+	var pcm := PackedByteArray()
+	pcm.resize(sample_count * 2)
+	var phase := 0.0
+	var base_frequency := maxf(30.0, frequency)
+	var target_frequency := maxf(30.0, slide_to) if slide_to > 0.0 else base_frequency
+
+	for sample_index in range(sample_count):
+		var sample_value := 0.0
+		if sample_index >= delay_samples:
+			var local_index := sample_index - delay_samples
+			var progress := float(local_index) / float(maxi(1, tone_samples - 1))
+			var current_frequency := base_frequency
+			if slide_to > 0.0:
+				current_frequency = base_frequency * pow(target_frequency / base_frequency, progress)
+			phase += TAU * current_frequency / float(AUDIO_SAMPLE_RATE)
+			var wave := 0.0
+			match waveform:
+				"sine":
+					wave = sin(phase)
+				"square":
+					wave = 1.0 if sin(phase) >= 0.0 else -1.0
+				"sawtooth":
+					wave = 2.0 * (phase / TAU - floor(phase / TAU)) - 1.0
+				_:
+					wave = (2.0 / PI) * asin(sin(phase))
+			var attack := minf(1.0, progress * 70.0)
+			var release := pow(0.0001, progress)
+			sample_value = wave * clampf(volume, 0.0, 0.9) * attack * release
+		pcm.encode_s16(sample_index * 2, int(round(clampf(sample_value, -0.95, 0.95) * 32767.0)))
+
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = AUDIO_SAMPLE_RATE
+	stream.stereo = false
+	stream.data = pcm
+	return stream
+
+func _play_audio_stream(stream: AudioStream) -> void:
+	if muted or audio_players.is_empty() or stream == null:
+		return
+	var chosen_index := -1
+	for offset in range(audio_players.size()):
+		var candidate_index := (next_audio_channel + offset) % audio_players.size()
+		if not audio_players[candidate_index].playing:
+			chosen_index = candidate_index
+			break
+	if chosen_index == -1:
+		chosen_index = next_audio_channel
+	next_audio_channel = (chosen_index + 1) % audio_players.size()
+	var player := audio_players[chosen_index]
+	player.stream = stream
+	player.play()
+
+func _play_tone(frequency: float, duration: float, waveform: String = "triangle", volume: float = 0.3, slide_to: float = -1.0, delay: float = 0.0) -> void:
+	if muted:
+		return
+	_play_audio_stream(_make_tone_stream(frequency, duration, waveform, volume, slide_to, delay))
+
+func _play_noise_burst(duration: float = 0.05, volume: float = 0.14) -> void:
+	if muted:
+		return
+	var sample_count := maxi(1, int(ceil(AUDIO_SAMPLE_RATE * maxf(0.02, duration))))
+	var pcm := PackedByteArray()
+	pcm.resize(sample_count * 2)
+	var previous_noise := 0.0
+	for i in range(sample_count):
+		var white_noise := randf_range(-1.0, 1.0)
+		var high_pass_noise := white_noise - previous_noise * 0.82
+		previous_noise = white_noise
+		var progress := float(i) / float(maxi(1, sample_count - 1))
+		var envelope := pow(1.0 - progress, 2.2) * minf(1.0, progress * 65.0)
+		var value := high_pass_noise * clampf(volume, 0.0, 0.8) * envelope * 0.72
+		pcm.encode_s16(i * 2, int(round(clampf(value, -0.95, 0.95) * 32767.0)))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = AUDIO_SAMPLE_RATE
+	stream.stereo = false
+	stream.data = pcm
+	_play_audio_stream(stream)
+
+func _play_dodge_sfx() -> void:
+	_play_tone(320.0, 0.11, "triangle", 0.34, 680.0)
+	_play_tone(180.0, 0.08, "sine", 0.22, 340.0)
+
+func _play_pass_sfx() -> void:
+	_play_tone(587.33, 0.09, "triangle", 0.28, 880.0)
+	_play_tone(880.0, 0.08, "sine", 0.20, 1174.0)
+
+func _play_hit_sfx() -> void:
+	_play_tone(170.0, 0.28, "sawtooth", 0.56, 42.0)
+	_play_tone(110.0, 0.24, "square", 0.40, 36.0)
+	_play_noise_burst(0.16, 0.32)
+
+func _play_phase_sfx() -> void:
+	_play_tone(523.25, 0.13, "square", 0.30, -1.0, 0.0)
+	_play_tone(659.25, 0.13, "square", 0.30, -1.0, 0.09)
+	_play_tone(783.99, 0.22, "triangle", 0.36, -1.0, 0.18)
+
+func _play_victory_sfx() -> void:
+	var notes := [523.25, 659.25, 783.99, 1046.5]
+	for i in range(notes.size()):
+		_play_tone(float(notes[i]), 0.26, "triangle", 0.38, -1.0, float(i) * 0.11)
+
+func _play_beat(phase: Dictionary) -> void:
+	if muted or game_state != "playing":
+		return
+	var bass_sequences := [
+		[146.8, 146.8, 174.6, 130.8],
+		[164.8, 196.0, 220.0, 146.8],
+		[196.0, 220.0, 246.9, 174.6],
+		[220.0, 246.9, 261.6, 196.0]
+	]
+	var phase_index := clampi(int(phase.get("id", 1)) - 1, 0, bass_sequences.size() - 1)
+	var sequence: Array = bass_sequences[phase_index]
+	var frequency := float(sequence[beat_step % sequence.size()])
+	if beat_step % 2 == 0:
+		_play_tone(145.0, 0.11, "sine", 0.38, 48.0)
+	else:
+		_play_noise_burst(0.045, 0.12)
+	_play_tone(frequency, 0.13, "sawtooth", 0.20)
+	beat_step += 1
 
 func _get_view_size() -> Vector2:
 	return get_viewport_rect().size
@@ -550,8 +693,9 @@ func _draw_hud(phase: Dictionary) -> void:
 
 func _draw_centered_text(value: String, position: Vector2, font_size: int, fill: Color, outline: Color, outline_size: int) -> void:
 	var font := ThemeDB.fallback_font
-	draw_string_outline(font, position, value, HORIZONTAL_ALIGNMENT_CENTER, _get_view_size().x, font_size, outline_size, outline)
-	draw_string(font, position, value, HORIZONTAL_ALIGNMENT_CENTER, _get_view_size().x, font_size, fill)
+	var centered_origin := Vector2(0.0, position.y)
+	draw_string_outline(font, centered_origin, value, HORIZONTAL_ALIGNMENT_CENTER, _get_view_size().x, font_size, outline_size, outline)
+	draw_string(font, centered_origin, value, HORIZONTAL_ALIGNMENT_CENTER, _get_view_size().x, font_size, fill)
 
 func _init_sparks() -> void:
 	sparks.clear()
@@ -624,7 +768,10 @@ func start_game(custom_start_wall: int = 1) -> void:
 	world_scroll = 0.0
 	elapsed_time = 0.0
 	beat_accum = 0.0
+	beat_step = 0
 	banner_timer = 2.6
+	active_banner_phase = walls[current_wall_index].get("phase", catalog.get_phase_for_wall(custom_start_wall))
+	_set_overlay_visibility(false, false, false)
 	impact_particles.clear()
 	confetti.clear()
 	_refresh_ui()
@@ -648,6 +795,10 @@ func _finish_game(victory: bool = false) -> void:
 
 func finish_game(victory: bool = false) -> void:
 	game_state = "victory" if victory else "game_over"
+	if victory:
+		_play_victory_sfx()
+	else:
+		_play_hit_sfx()
 	if dodged > best_wall:
 		best_wall = dodged
 		settings_file.set_value("records", "best_wall", best_wall)
@@ -676,11 +827,13 @@ func _resolve_wall(wall: Dictionary) -> void:
 				success = current_action == required
 	if success:
 		dodged += 1
+		_play_pass_sfx()
 		flash_color = Color("#3dff75")
 		flash_alpha = 0.14
 		_spawn_impact(Color("#a8ffbe"), 14)
 	else:
 		hits += 1
+		_play_hit_sfx()
 		if difficulty != "very_easy":
 			lives -= 1
 		flash_color = Color("#ff2222")
@@ -759,6 +912,8 @@ func _set_action(action: String, from_tap: bool = true) -> void:
 		return
 	if action not in ["left", "right", "duck", "center"]:
 		return
+	if current_action != action and action != "center":
+		_play_dodge_sfx()
 	current_action = action
 	if from_tap and action != "center":
 		pose_locked_for_wall = current_wall_index
@@ -818,6 +973,12 @@ func _process(delta: float) -> void:
 	if str(phase.get("bannerTop", "")) != str(active_banner_phase.get("bannerTop", "")):
 		active_banner_phase = phase
 		banner_timer = 2.6
+		_play_phase_sfx()
+	beat_accum += delta
+	var beat_duration := 60.0 / maxf(1.0, float(phase.get("bpm", 122.0)))
+	while beat_accum >= beat_duration:
+		beat_accum -= beat_duration
+		_play_beat(phase)
 	var target_x := -0.52 if current_action == "left" else (0.52 if current_action == "right" else 0.0)
 	var target_y := 0.58 if current_action == "duck" else 0.0
 	var target_tilt := -0.075 if current_action == "left" else (0.075 if current_action == "right" else 0.0)
@@ -922,21 +1083,24 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_ui() -> void:
 	top_stats = PanelContainer.new()
 	top_stats.position = Vector2(10, 10)
-	top_stats.custom_minimum_size = Vector2(0, 42)
-	top_stats.size = Vector2(270, 42)
-	top_stats.add_theme_stylebox_override("panel", _panel_style(Color(0.04, 0.025, 0.02, 0.72), Color(0.9, 0.72, 0.43, 0.55), 14))
+	top_stats.custom_minimum_size = Vector2(0, 82)
+	top_stats.size = Vector2(272, 82)
+	top_stats.add_theme_stylebox_override("panel", _panel_style(Color(0.04, 0.025, 0.02, 0.78), Color(0.9, 0.72, 0.43, 0.55), 14))
 	add_child(top_stats)
-	var stats_row := HBoxContainer.new()
-	stats_row.add_theme_constant_override("separation", 10)
-	top_stats.add_child(stats_row)
-	phase_label = _make_label("FASE 1", 14, Color("#ffdc83"))
-	wall_label = _make_label("PAREDE 0 / 50", 13, Color.WHITE)
-	best_label = _make_label("RECORDE 0", 12, Color("#f2d5ad"))
-	lives_label = _make_label("♥ ♥ ♥ ♥", 13, Color("#ff7777"))
-	stats_row.add_child(phase_label)
-	stats_row.add_child(wall_label)
-	stats_row.add_child(best_label)
-	stats_row.add_child(lives_label)
+	var stats_stack := VBoxContainer.new()
+	stats_stack.add_theme_constant_override("separation", 1)
+	top_stats.add_child(stats_stack)
+	phase_label = _make_label("FASE 1", 13, Color("#ffdc83"))
+	wall_label = _make_label("PAREDE 0 / 50", 12, Color.WHITE)
+	best_label = _make_label("RECORDE 0", 11, Color("#f2d5ad"))
+	lives_label = _make_label("♥ ♥ ♥ ♥", 12, Color("#ff7777"))
+	stats_stack.add_child(phase_label)
+	var score_row := HBoxContainer.new()
+	score_row.add_theme_constant_override("separation", 12)
+	score_row.add_child(wall_label)
+	score_row.add_child(best_label)
+	stats_stack.add_child(score_row)
+	stats_stack.add_child(lives_label)
 
 	pause_button = _make_button(self, "Ⅱ", Vector2.ZERO, Vector2(48, 42))
 	pause_button.anchor_left = 1.0
