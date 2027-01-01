@@ -1,0 +1,3561 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#140c08">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Dodge The Infinite Walls</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d0907;
+    font-family: 'Impact', 'Arial Black', 'Trebuchet MS', system-ui, sans-serif;
+    touch-action: none;
+  }
+  #game-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, #241711 0%, #090605 100%);
+  }
+  #stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0a0810;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Controles de topo (mudo / giroscópio / pausa) */
+  .top-controls {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    right: 10px;
+    display: flex;
+    gap: 6px;
+    z-index: 30;
+  }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(15, 10, 8, 0.72);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: transform 0.1s, background 0.15s, border-color 0.15s;
+  }
+  .icon-btn:active {
+    transform: scale(0.92);
+  }
+  .icon-btn.active {
+    border-color: #ffe44d;
+    background: rgba(255, 210, 50, 0.25);
+    color: #ffe44d;
+  }
+
+  /* Badge de desvios/erros no topo esquerdo (compacto para não sobrepor botões) */
+  .top-stats {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    left: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 30;
+    pointer-events: none;
+    max-width: calc(100% - 148px);
+  }
+  .stat-pill {
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 2px solid rgba(255,255,255,0.25);
+    background: rgba(15, 10, 8, 0.72);
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  }
+  .stat-pill span {
+    color: #ffd84a;
+  }
+
+  /* Botões táteis para Android em cruz/D-pad (PULAR em cima + ESQ/ABAIXA/DIR embaixo) */
+  .touch-bar {
+    position: absolute;
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94%, 440px);
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    z-index: 25;
+    opacity: 0.94;
+  }
+  .touch-bar.hidden {
+    display: none;
+  }
+  .pad-spacer {
+    pointer-events: none;
+  }
+  .pad-btn {
+    height: 46px;
+    border-radius: 16px;
+    border: 3px solid rgba(255,255,255,0.45);
+    background: rgba(20, 14, 12, 0.58);
+    color: #fff;
+    font-family: 'Arial Black', system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    transition: transform 0.08s, background 0.08s, border-color 0.08s;
+  }
+  .pad-btn .arr {
+    font-size: 20px;
+    line-height: 1;
+    color: #ffe44d;
+  }
+  .pad-btn:active, .pad-btn.pressed {
+    transform: scale(0.93);
+    background: rgba(255, 224, 70, 0.35);
+    border-color: #ffe44d;
+  }
+
+  /* Overlays (Início, Pausa, Vitória) */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 40;
+    background: linear-gradient(180deg, rgba(16,9,6,0.42) 0%, rgba(16,9,6,0.72) 55%, rgba(12,6,4,0.88) 100%);
+    text-align: center;
+    transition: opacity 0.22s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .title-big {
+    margin: 0 0 8px;
+    font-family: 'Arial Black', 'Impact', system-ui, sans-serif;
+    font-size: clamp(32px, 8vw, 54px);
+    line-height: 0.96;
+    font-weight: 900;
+    color: #fff3b0;
+    text-transform: uppercase;
+    letter-spacing: -0.5px;
+    -webkit-text-stroke: 2.5px #1b0d06;
+    text-shadow: 0 5px 0 #4d2209, 0 10px 22px rgba(0,0,0,0.8);
+  }
+  .title-sub {
+    margin: 0 0 18px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: clamp(14px, 3.6vw, 17px);
+    font-weight: 700;
+    color: #ffdd8a;
+    max-width: 360px;
+    line-height: 1.4;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+  }
+  .phase-legend {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    width: min(100%, 340px);
+    margin: 0 0 22px;
+  }
+  .phase-chip {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(0,0,0,0.52);
+    border: 2px solid rgba(255,255,255,0.2);
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: left;
+  }
+  .phase-chip small {
+    display: block;
+    font-weight: 600;
+    opacity: 0.85;
+    font-size: 11px;
+  }
+  .p1 { border-color: #ff8c24; }
+  .p2 { border-color: #36c5ff; }
+  .p3 { border-color: #d946ef; }
+  .p4 { border-color: #ff3b30; }
+
+  .play-btn {
+    padding: 15px 38px;
+    border-radius: 18px;
+    border: 3px solid #fff3b0;
+    background: linear-gradient(180deg, #ffb703 0%, #fb8500 100%);
+    color: #1a0c04;
+    font-family: 'Arial Black', system-ui, sans-serif;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #7a2e00, 0 12px 28px rgba(0,0,0,0.65);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .play-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #7a2e00, 0 6px 14px rgba(0,0,0,0.65);
+  }
+  .secondary-btn {
+    margin-top: 12px;
+    padding: 10px 22px;
+    border-radius: 12px;
+    border: 2px solid rgba(255,255,255,0.4);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .secondary-btn:active {
+    transform: scale(0.95);
+  }
+  .controls-hint {
+    margin-top: 14px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    color: rgba(255,255,255,0.82);
+    font-weight: 600;
+  }
+
+  .result-box {
+    width: min(100%, 340px);
+    padding: 16px;
+    margin: 10px 0 20px;
+    border-radius: 18px;
+    background: rgba(12, 8, 6, 0.78);
+    border: 2px solid rgba(255, 224, 90, 0.45);
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #fff;
+  }
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .res-cell {
+    background: rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 10px 6px;
+  }
+  .res-cell .val {
+    font-size: 24px;
+    font-weight: 900;
+    color: #ffe44d;
+  }
+  .res-cell .lbl {
+    font-size: 11px;
+    opacity: 0.85;
+    font-weight: 700;
+  }
+
+  /* Nova Tela Inicial (Menu Principal Android) */
+  .menu-shell {
+    width: min(100%, 380px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .menu-badge-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .menu-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(12, 8, 6, 0.78);
+    border: 2px solid rgba(255, 224, 90, 0.55);
+    color: #ffe44d;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+  }
+  .menu-pill.lives {
+    border-color: rgba(255, 90, 90, 0.65);
+    color: #fff;
+  }
+  .diff-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    background: rgba(12, 7, 5, 0.68);
+    padding: 5px;
+    border-radius: 14px;
+    border: 2px solid rgba(255,255,255,0.18);
+  }
+  .diff-btn {
+    padding: 8px 4px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background: transparent;
+    color: rgba(255,255,255,0.75);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .diff-btn.active {
+    background: linear-gradient(180deg, rgba(255,200,45,0.35), rgba(255,115,0,0.28));
+    border-color: #ffe44d;
+    color: #fff7c2;
+  }
+  .menu-play-pulse {
+    width: 100%;
+    animation: btnPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes btnPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+  }
+  .menu-play-pulse:active {
+    animation: none;
+    transform: translateY(4px);
+  }
+  .menu-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .menu-tile {
+    padding: 10px 6px;
+    border-radius: 14px;
+    border: 2px solid rgba(255,255,255,0.25);
+    background: rgba(18, 12, 10, 0.78);
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .menu-tile span.ico {
+    font-size: 20px;
+    line-height: 1;
+  }
+  .menu-tile:active {
+    transform: scale(0.94);
+    border-color: #ffe44d;
+  }
+  .subpanel {
+    width: min(100%, 380px);
+    max-height: 78vh;
+    overflow-y: auto;
+    padding: 16px;
+    border-radius: 20px;
+    background: rgba(14, 9, 8, 0.92);
+    border: 2px solid rgba(255, 224, 90, 0.45);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.75);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #fff;
+  }
+  .subpanel h3 {
+    margin: 0 0 2px;
+    font-size: 18px;
+    font-weight: 900;
+    color: #ffe44d;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .stage-btn {
+    width: 100%;
+    padding: 11px 12px;
+    border-radius: 13px;
+    border: 2px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.06);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .stage-btn small {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.8;
+  }
+  .stage-btn .go {
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: #ffb703;
+    color: #1a0c04;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .obs-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .obs-item .ico { font-size: 22px; width: 30px; text-align: center; }
+  .obs-item strong { display: block; font-size: 13px; color: #ffe44d; }
+  .obs-item small { font-size: 11px; opacity: 0.85; line-height: 1.3; }
+  .opt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.06);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .toggle-btn {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(0,0,0,0.45);
+    color: #ccc;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .toggle-btn.on {
+    background: rgba(74, 222, 128, 0.25);
+    border-color: #4ade80;
+    color: #bbf7d0;
+  }
+
+  .toast {
+    position: absolute;
+    top: max(64px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.82);
+    border: 1px solid rgba(255,228,77,0.6);
+    color: #ffe44d;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .toast.show {
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <div id="stage">
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="top-stats" id="topStats" style="display:none;">
+      <div class="stat-pill" id="heartsPill" aria-label="Vidas">❤️❤️❤️❤️</div>
+      <div class="stat-pill" title="Paredes desviadas">🧱 <span id="dodgedCount">0</span></div>
+    </div>
+
+    <div class="top-controls">
+      <button id="gyroBtn" class="icon-btn" title="Desviar inclinando o celular" aria-label="Ativar sensor de inclinação">📱</button>
+      <button id="muteBtn" class="icon-btn" title="Ativar/desativar som" aria-label="Som">🔊</button>
+      <button id="pauseBtn" class="icon-btn" title="Pausar" aria-label="Pausar" style="display:none;">⏸</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Controles táteis para Android (D-pad com PULAR) -->
+    <div class="touch-bar hidden" id="touchBar">
+      <div class="pad-spacer"></div>
+      <button class="pad-btn" id="btnJump" type="button" aria-label="Pular">
+        <span class="arr">⬆</span>
+        <span>PULAR</span>
+      </button>
+      <div class="pad-spacer"></div>
+      <button class="pad-btn" id="btnLeft" type="button" aria-label="Esquerda">
+        <span class="arr">⬅</span>
+        <span>ESQUERDA</span>
+      </button>
+      <button class="pad-btn" id="btnDuck" type="button" aria-label="Abaixar">
+        <span class="arr">⬇</span>
+        <span>ABAIXA</span>
+      </button>
+      <button class="pad-btn" id="btnRight" type="button" aria-label="Direita">
+        <span class="arr">➡</span>
+        <span>DIREITA</span>
+      </button>
+    </div>
+
+    <!-- Tela Inicial (Menu Principal Completo) -->
+    <div class="overlay" id="startOverlay">
+      <div class="menu-shell" id="mainMenuBox">
+        <div class="menu-badge-row">
+          <div class="menu-pill">🏆 RECORDE: <span id="menuBestWall">0</span> 🧱</div>
+          <div class="menu-pill lives">❤️❤️❤️❤️ 4 VIDAS</div>
+        </div>
+        <h1 class="title-big" style="font-size:clamp(30px,8vw,52px);margin:4px 0 0;">Dodge The<br>Infinite Walls</h1>
+        <p class="title-sub" style="margin:0 0 4px;">Sobreviva às 4 fases e encare mais de 100 obstáculos novos sem parar!</p>
+
+        <div class="diff-row" role="group" aria-label="Dificuldade">
+          <button type="button" class="diff-btn" data-diff="very_easy">MUITO FÁCIL</button>
+          <button type="button" class="diff-btn" data-diff="easy">FÁCIL</button>
+          <button type="button" class="diff-btn active" data-diff="normal">NORMAL</button>
+          <button type="button" class="diff-btn" data-diff="insane">INSANO</button>
+        </div>
+
+        <button class="play-btn" id="continueBtn" type="button" style="display:none;width:100%;background:linear-gradient(180deg,#4ade80 0%,#16a34a 100%);border-color:#dcfce7;color:#052e16;box-shadow:0 6px 0 #14532d,0 12px 28px rgba(0,0,0,0.65);">▶ CONTINUAR</button>
+        <button class="play-btn menu-play-pulse" id="startBtn" type="button">▶ JOGAR</button>
+
+        <div class="menu-grid">
+          <button type="button" class="menu-tile" id="openStagesBtn">
+            <span class="ico">🗺️</span>
+            <span>FASES</span>
+          </button>
+          <button type="button" class="menu-tile" id="openObsBtn">
+            <span class="ico">⚠️</span>
+            <span>OBSTÁCULOS</span>
+          </button>
+          <button type="button" class="menu-tile" id="openOptsBtn">
+            <span class="ico">⚙️</span>
+            <span>OPÇÕES</span>
+          </button>
+        </div>
+
+        <div class="controls-hint" style="margin-top:2px;">Android: deslize ou use os botões · PC: ← ↑ ↓ → / W A S D</div>
+      </div>
+
+      <!-- Painel de Fases -->
+      <div class="subpanel" id="stagesPanel" style="display:none;">
+        <h3>Escolha a Fase</h3>
+        <button type="button" class="stage-btn p1" data-start-wall="1">
+          <div>FASE 1 · Laranja<small>Paredes 1–11 · Totens clássicos</small></div>
+          <span class="go">IR</span>
+        </button>
+        <button type="button" class="stage-btn p2" data-start-wall="12">
+          <div>FASE 2 · Azul<small>Paredes 12–22 · Mais rápido + Espinhos</small></div>
+          <span class="go">IR</span>
+        </button>
+        <button type="button" class="stage-btn p3" data-start-wall="23">
+          <div>FASE 3 · Roxo<small>Paredes 23–32 · Móveis sem parar!</small></div>
+          <span class="go">IR</span>
+        </button>
+        <button type="button" class="stage-btn p4" data-start-wall="33">
+          <div>FASE 4 · Vermelho<small>Paredes 33–50 · Sem setas + Móveis</small></div>
+          <span class="go">IR</span>
+        </button>
+        <button type="button" class="stage-btn" style="border-color:#ffe44d;" data-start-wall="51">
+          <div>MODO INFINITO · Onda 1+<small>100+ obstáculos novos em loop</small></div>
+          <span class="go">IR</span>
+        </button>
+        <button type="button" class="secondary-btn" id="closeStagesBtn" style="margin-top:4px;width:100%;">VOLTAR</button>
+      </div>
+
+      <!-- Painel de Obstáculos -->
+      <div class="subpanel" id="obsPanel" style="display:none;">
+        <h3>Obstáculos</h3>
+        <div class="obs-item">
+          <div class="ico">🗿</div>
+          <div><strong>Totens de Pedra</strong><small>Blocos com rachaduras neon. Desvie para o lado livre ou abaixe.</small></div>
+        </div>
+        <div class="obs-item">
+          <div class="ico">🔩</div>
+          <div><strong>Espinhos na Parede</strong><small>Estacas metálicas 3D laterais — desvie rápido para o outro lado.</small></div>
+        </div>
+        <div class="obs-item">
+          <div class="ico">⬇️</div>
+          <div><strong>Espinhos no Teto</strong><small>Viga blindada com estacas em cima — aperte ou deslize para ABAIXAR.</small></div>
+        </div>
+        <div class="obs-item">
+          <div class="ico">⚙️</div>
+          <div><strong>Serras Deslizantes</strong><small>Ficam se movendo sem parar até passar por você!</small></div>
+        </div>
+        <div class="obs-item">
+          <div class="ico">⬆️</div>
+          <div><strong>Obstáculos Baixos (Pular)</strong><small>Espinhos no chão, lasers baixos ou totens baixos — aperte ou deslize para PULAR.</small></div>
+        </div>
+        <div class="obs-item">
+          <div class="ico">⚡</div>
+          <div><strong>Barreiras de Laser</strong><small>Feixes elétricos horizontais ou verticais de alta voltagem.</small></div>
+        </div>
+        <button type="button" class="secondary-btn" id="closeObsBtn" style="margin-top:4px;width:100%;">VOLTAR</button>
+      </div>
+
+      <!-- Painel de Opções -->
+      <div class="subpanel" id="optsPanel" style="display:none;">
+        <h3>Opções</h3>
+        <div class="opt-row">
+          <span>🔊 Som e Música</span>
+          <button type="button" class="toggle-btn on" id="optSoundBtn">LIGADO</button>
+        </div>
+        <div class="opt-row">
+          <span>📳 Vibração ao bater</span>
+          <button type="button" class="toggle-btn on" id="optVibeBtn">LIGADO</button>
+        </div>
+        <div class="opt-row">
+          <span>🎮 Botões na tela</span>
+          <button type="button" class="toggle-btn on" id="optButtonsBtn">LIGADO</button>
+        </div>
+        <div class="opt-row" style="border:1px solid rgba(72,209,255,0.4);">
+          <span>∞ Infinito no Muito Fácil</span>
+          <button type="button" class="toggle-btn" id="optVeryEasyInfBtn">DESLIGADO</button>
+        </div>
+        <button type="button" class="secondary-btn" id="closeOptsBtn" style="margin-top:4px;width:100%;">VOLTAR</button>
+      </div>
+    </div>
+
+    <!-- Tela de Pausa -->
+    <div class="overlay hidden" id="pauseOverlay">
+      <h2 class="title-big" style="font-size:38px;">Pausado</h2>
+      <p class="title-sub">Parede <span id="pauseWall">1</span></p>
+      <button class="play-btn" id="resumeBtn" type="button">CONTINUAR</button>
+      <button class="secondary-btn" id="restartFromPauseBtn" type="button">RECOMEÇAR</button>
+      <button class="secondary-btn" id="menuFromPauseBtn" type="button">MENU INICIAL</button>
+    </div>
+
+    <!-- Tela de Game Over -->
+    <div class="overlay hidden" id="endOverlay">
+      <h2 class="title-big" id="endTitle">GAME OVER</h2>
+      <p class="title-sub" id="endSubtitle">Suas 4 vidas acabaram! Consegue ir mais longe?</p>
+      <div class="result-box">
+        <div style="font-size:13px;font-weight:800;letter-spacing:0.5px;color:#ffd84a;">RESULTADO DA CORRIDA INFINITA</div>
+        <div class="result-grid">
+          <div class="res-cell">
+            <div class="val" id="resWall" style="color:#ffe44d;">0</div>
+            <div class="lbl">Parede</div>
+          </div>
+          <div class="res-cell">
+            <div class="val" id="resDodged" style="color:#5df29e;">0</div>
+            <div class="lbl">Desviadas</div>
+          </div>
+          <div class="res-cell">
+            <div class="val" id="resBest" style="color:#48d1ff;">0</div>
+            <div class="lbl">Recorde</div>
+          </div>
+        </div>
+      </div>
+      <button class="play-btn" id="playAgainBtn" type="button">JOGAR DE NOVO</button>
+      <button class="secondary-btn" id="shareBtn" type="button">COPIAR RESULTADO</button>
+      <button class="secondary-btn" id="menuFromEndBtn" type="button">MENU INICIAL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI elements
+  const startOverlay = document.getElementById('startOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const endOverlay = document.getElementById('endOverlay');
+  const touchBar = document.getElementById('touchBar');
+  const topStats = document.getElementById('topStats');
+  const dodgedCountEl = document.getElementById('dodgedCount');
+  const heartsPillEl = document.getElementById('heartsPill');
+  const pauseWallEl = document.getElementById('pauseWall');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const muteBtn = document.getElementById('muteBtn');
+  const gyroBtn = document.getElementById('gyroBtn');
+  const toastEl = document.getElementById('toast');
+
+  const MAX_LIVES = 4;
+  const BASE_WALL_COUNT = 50;
+  const NEW_PATTERN_COUNT = 100; // +100 novos obstáculos diferentes em modo infinito!
+
+  // Fases idênticas ao vídeo
+  const PHASES = [
+    {
+      id: 1,
+      from: 1,
+      to: 11,
+      bannerTop: 'DESVIA COM A SUA',
+      bannerMain: 'CABEÇA DE VERDADE',
+      bannerColor: '#ffe04d',
+      crack: '#ff9d1c',
+      crackGlow: '#ff5500',
+      lavaA: '#ff8a1f',
+      lavaB: '#fff0b3',
+      barStart: '#ffb703',
+      barEnd: '#ff6b00',
+      speed: 2.35, // unidades z por segundo
+      spacing: 4.1,
+      showArrows: true,
+      sliding: false,
+      bpm: 122
+    },
+    {
+      id: 2,
+      from: 12,
+      to: 22,
+      bannerTop: 'FASE 2',
+      bannerMain: 'MAIS RÁPIDO!',
+      bannerColor: '#48d1ff',
+      crack: '#42d4ff',
+      crackGlow: '#0088ff',
+      lavaA: '#1aaeff',
+      lavaB: '#c8f6ff',
+      barStart: '#4de1ff',
+      barEnd: '#0077e6',
+      speed: 3.15,
+      spacing: 4.1,
+      showArrows: true,
+      sliding: false,
+      bpm: 142
+    },
+    {
+      id: 3,
+      from: 23,
+      to: 32,
+      bannerTop: 'FASE 3',
+      bannerMain: 'ELAS DESLIZAM!',
+      bannerColor: '#e080ff',
+      crack: '#e04cff',
+      crackGlow: '#9d00ff',
+      lavaA: '#c842ff',
+      lavaB: '#f7d6ff',
+      barStart: '#d678ff',
+      barEnd: '#8b1ec4',
+      speed: 2.95,
+      spacing: 4.45,
+      showArrows: true,
+      sliding: true,
+      bpm: 136
+    },
+    {
+      id: 4,
+      from: 33,
+      to: 50,
+      bannerTop: 'FASE VERMELHA',
+      bannerMain: 'SEM SETAS!',
+      bannerColor: '#ff944d',
+      crack: '#ff3b30',
+      crackGlow: '#ff0000',
+      lavaA: '#ff3c26',
+      lavaB: '#ffd4c7',
+      barStart: '#ff6e42',
+      barEnd: '#b81d13',
+      speed: 3.75,
+      spacing: 4.15,
+      showArrows: false,
+      sliding: true,
+      bpm: 158
+    },
+    {
+      id: 5,
+      from: 51,
+      to: 999999,
+      bannerTop: 'MODO INFINITO',
+      bannerMain: '100+ OBSTÁCULOS!',
+      bannerColor: '#ffe44d',
+      crack: '#ff5500',
+      crackGlow: '#ff0044',
+      lavaA: '#ff3c26',
+      lavaB: '#fff0b3',
+      barStart: '#ffe44d',
+      barEnd: '#ff2e2e',
+      speed: 4.05,
+      spacing: 4.05,
+      showArrows: false,
+      sliding: true,
+      bpm: 164
+    }
+  ];
+
+  // Ciclo visual infinito nas fases 51+ para sempre mudar a cor do corredor
+  function getPhaseForWall(num) {
+    if (num <= 11) return PHASES[0];
+    if (num <= 22) return PHASES[1];
+    if (num <= 32) return PHASES[2];
+    if (num <= 50) return PHASES[3];
+    const cycle = Math.floor((num - 51) / 15) % 4;
+    const base = PHASES[cycle];
+    return {
+      ...base,
+      id: base.id,
+      bannerTop: 'INFINITO · ONDA ' + (Math.floor((num - 51) / 15) + 1),
+      bannerMain: 'SEM PARAR!',
+      speed: Math.min(5.2, 3.85 + Math.floor((num - 51) / 20) * 0.2),
+      spacing: Math.max(3.65, 4.1 - Math.floor((num - 51) / 25) * 0.08),
+      showArrows: false,
+      sliding: true,
+      bpm: Math.min(182, 160 + Math.floor((num - 51) / 25) * 4)
+    };
+  }
+
+  // Estado global do jogo
+  let viewW = 0, viewH = 0, dpr = 1;
+  let state = 'menu'; // menu | playing | paused | victory
+  let walls = [];
+  let currentWallIndex = 0; // 0..49
+  let lives = MAX_LIVES;
+  let hits = 0;
+  let currentDiff = 'normal'; // 'very_easy' | 'easy' | 'normal' | 'insane'
+  let veryEasyInfinite = false; // opção independente nas Configurações para o modo Muito Fácil
+  let speedMultiplier = 1.0; // very_easy: 0.72, easy: 0.85, normal: 1.0, insane: 1.28
+  let vibeEnabled = true;
+  let showTouchButtons = true;
+  let startAtWall = 1;
+  let dodged = 0;
+  let bestWall = 0;
+  let lastWallZ = 6.2;
+  let nextWallNum = 1;
+
+  const SAVE_KEY = 'dodge_infinite_autosave_v1';
+  const SETTINGS_KEY = 'dodge_infinite_settings_v1';
+
+  try {
+    const saved = localStorage.getItem('dodge_infinite_best_wall');
+    if (saved !== null) bestWall = parseInt(saved, 10) || 0;
+  } catch (e) {}
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        currentDiff,
+        veryEasyInfinite,
+        muted,
+        vibeEnabled,
+        showTouchButtons
+      }));
+    } catch (e) {}
+  }
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      const cfg = JSON.parse(raw);
+      if (cfg.currentDiff) currentDiff = cfg.currentDiff;
+      if (typeof cfg.veryEasyInfinite === 'boolean') veryEasyInfinite = cfg.veryEasyInfinite;
+      if (typeof cfg.muted === 'boolean') muted = cfg.muted;
+      if (typeof cfg.vibeEnabled === 'boolean') vibeEnabled = cfg.vibeEnabled;
+      if (typeof cfg.showTouchButtons === 'boolean') showTouchButtons = cfg.showTouchButtons;
+      speedMultiplier = currentDiff === 'very_easy' ? 0.72
+        : currentDiff === 'easy' ? 0.85
+        : currentDiff === 'insane' ? 1.28
+        : 1.0;
+    } catch (e) {}
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        wallNum: currentWallIndex + 1,
+        lives,
+        dodged,
+        hits,
+        currentDiff,
+        veryEasyInfinite
+      }));
+      if (dodged > bestWall) {
+        bestWall = dodged;
+        localStorage.setItem('dodge_infinite_best_wall', String(bestWall));
+      }
+    } catch (e) {}
+  }
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || !data.wallNum || data.wallNum < 1) return null;
+      return data;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearProgress() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+
+  function renderHearts() {
+    if (currentDiff === 'very_easy') {
+      heartsPillEl.textContent = '♾️ LIVRE';
+      return;
+    }
+    let str = '';
+    for (let i = 0; i < MAX_LIVES; i++) {
+      str += i < lives ? '❤️' : '🖤';
+    }
+    heartsPillEl.textContent = str;
+  }
+
+  // Pose do jogador: 'center' | 'left' | 'right' | 'duck'
+  let playerPose = 'center';
+  let heldInputs = { left: false, right: false, duck: false, jump: false };
+  let gyroEnabled = false;
+  let gyroBaselineGamma = null;
+  let gyroBaselineBeta = null;
+  let poseReleaseTimer = 0;
+  let poseLockedForWall = -1; // mantém a pose de toque/swipe até passar da parede escolhida
+  let currentSpeed = PHASES[0].speed;
+
+  // Câmera e efeitos
+  let camX = 0, camY = 0, camTilt = 0;
+  let jumpY = 0; // altura negativa = no ar
+  let jumpVy = 0;
+  let isJumping = false;
+  let landingBump = 0;
+  let shakeTime = 0, shakeMag = 0;
+  let flashAlpha = 0, flashColor = '#ff2222';
+  let bannerTimer = 0, activeBannerPhase = PHASES[0];
+  let worldScroll = 0;
+  let victoryTimer = 0;
+  let elapsedTime = 0;
+
+  // Partículas (faíscas de tocha, detritos de impacto, confete)
+  let sparks = [];
+  let impactParticles = [];
+  let confetti = [];
+
+  // Áudio Web Audio API com Master Gain + Compressor para volume alto e limpo no Android
+  let audioCtx = null;
+  let masterGain = null;
+  let muted = false;
+  let beatAccum = 0;
+  let beatStep = 0;
+
+  function ensureAudio() {
+    if (muted) return null;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+        const compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-16, audioCtx.currentTime);
+        compressor.knee.setValueAtTime(12, audioCtx.currentTime);
+        compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
+        compressor.attack.setValueAtTime(0.003, audioCtx.currentTime);
+        compressor.release.setValueAtTime(0.12, audioCtx.currentTime);
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.setValueAtTime(1.55, audioCtx.currentTime);
+
+        masterGain.connect(compressor);
+        compressor.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playTone(freq, dur, type = 'triangle', vol = 0.3, slideTo = null) {
+    try {
+      const ac = ensureAudio();
+      if (!ac || !masterGain) return;
+      const now = ac.currentTime;
+      const safeDur = Math.max(0.03, dur);
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(40, freq), now);
+      if (slideTo !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + safeDur);
+      }
+      gain.gain.setValueAtTime(Math.max(0.0001, vol), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + safeDur + 0.03);
+    } catch (e) {}
+  }
+
+  function playNoiseBurst(dur = 0.05, vol = 0.14) {
+    try {
+      const ac = ensureAudio();
+      if (!ac || !masterGain) return;
+      const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(2800, ac.currentTime);
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(vol, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      src.start();
+    } catch (e) {}
+  }
+
+  function playDodgeSfx() {
+    playTone(320, 0.11, 'triangle', 0.34, 680);
+    playTone(180, 0.08, 'sine', 0.22, 340);
+  }
+
+  function playPassSfx() {
+    playTone(587.33, 0.09, 'triangle', 0.28, 880);
+    playTone(880, 0.08, 'sine', 0.2, 1174);
+  }
+
+  function playHitSfx() {
+    playTone(170, 0.28, 'sawtooth', 0.56, 42);
+    playTone(110, 0.24, 'square', 0.4, 36);
+    playNoiseBurst(0.16, 0.32);
+  }
+
+  function playPhaseSfx() {
+    playTone(523.25, 0.13, 'square', 0.34);
+    setTimeout(() => playTone(659.25, 0.13, 'square', 0.34), 90);
+    setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.42), 180);
+  }
+
+  function playVictorySfx() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => {
+      setTimeout(() => playTone(n, 0.26, 'triangle', 0.45), i * 110);
+    });
+  }
+
+  function playBeat(phase) {
+    if (muted || state !== 'playing') return;
+    const bassFreqs = [
+      [146.8, 146.8, 174.6, 130.8],
+      [164.8, 196.0, 220.0, 146.8],
+      [196.0, 220.0, 246.9, 174.6],
+      [220.0, 246.9, 261.6, 196.0]
+    ];
+    const seq = bassFreqs[phase.id - 1];
+    const f = seq[beatStep % seq.length];
+    if (beatStep % 2 === 0) {
+      playTone(145, 0.11, 'sine', 0.46, 48);
+    } else {
+      playNoiseBurst(0.045, 0.15);
+    }
+    playTone(f, 0.13, 'sawtooth', 0.24);
+    beatStep++;
+  }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2100);
+  }
+
+  // Gerar textura Full HD (512x512) do bloco monstro com relevo 3D, micro-textura de pedra e rachaduras neon
+  const faceCache = {};
+  function getBlockFace(phaseId) {
+    if (faceCache[phaseId]) return faceCache[phaseId];
+    const phase = PHASES[phaseId - 1];
+    const size = 512;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+
+    // Fundo de pedra chanfrada com gradiente rico
+    const grad = g.createLinearGradient(0, 0, size, size);
+    if (phaseId === 1) {
+      grad.addColorStop(0, '#b56e35');
+      grad.addColorStop(0.45, '#7e431a');
+      grad.addColorStop(1, '#3e1e09');
+    } else if (phaseId === 2) {
+      grad.addColorStop(0, '#99643a');
+      grad.addColorStop(0.45, '#683d20');
+      grad.addColorStop(1, '#301c11');
+    } else if (phaseId === 3) {
+      grad.addColorStop(0, '#8d5142');
+      grad.addColorStop(0.45, '#592e28');
+      grad.addColorStop(1, '#2d1516');
+    } else {
+      grad.addColorStop(0, '#9e432a');
+      grad.addColorStop(0.45, '#672415');
+      grad.addColorStop(1, '#300f09');
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+
+    // Micro-granulação procedural realista de pedra/rocha
+    let seed = phaseId * 1337;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 1600; i++) {
+      const px = rand() * size;
+      const py = rand() * size;
+      const pw = 2 + rand() * 8;
+      const ph = 2 + rand() * 6;
+      const light = rand() > 0.5;
+      g.fillStyle = light ? 'rgba(255,235,200,0.06)' : 'rgba(10,4,0,0.09)';
+      g.fillRect(px, py, pw, ph);
+    }
+
+    // Luz radial suave no centro (volume esférico)
+    const volGrad = g.createRadialGradient(size * 0.48, size * 0.36, 20, size * 0.5, size * 0.5, size * 0.68);
+    volGrad.addColorStop(0, 'rgba(255,220,160,0.18)');
+    volGrad.addColorStop(0.65, 'rgba(0,0,0,0)');
+    volGrad.addColorStop(1, 'rgba(0,0,0,0.52)');
+    g.fillStyle = volGrad;
+    g.fillRect(0, 0, size, size);
+
+    // Chanfro 3D externo (luz em cima/esquerda, sombra embaixo/direita)
+    g.strokeStyle = 'rgba(255,225,180,0.42)';
+    g.lineWidth = 14;
+    g.strokeRect(7, 7, size - 14, size - 14);
+    g.strokeStyle = 'rgba(0,0,0,0.65)';
+    g.lineWidth = 10;
+    g.beginPath();
+    g.moveTo(size - 6, 12);
+    g.lineTo(size - 6, size - 6);
+    g.lineTo(12, size - 6);
+    g.stroke();
+
+    // Borda interna rebaixada
+    g.strokeStyle = 'rgba(18,8,4,0.72)';
+    g.lineWidth = 6;
+    g.strokeRect(24, 24, size - 48, size - 48);
+
+    // Rachaduras luminosas neon em dupla camada (bloom intenso)
+    const crackPaths = [
+      [[10, 92], [86, 114], [134, 68], [182, 16]],
+      [[502, 74], [412, 108], [374, 174], [442, 236]],
+      [[18, 356], [96, 326], [148, 396], [214, 502]],
+      [[502, 344], [416, 384], [378, 448], [326, 502]],
+      [[252, 12], [272, 78], [234, 122]],
+      [[86, 114], [52, 224], [18, 250]],
+      [[412, 108], [438, 44]],
+      [[378, 448], [476, 464]],
+      [[148, 396], [62, 460]],
+      [[20, 180], [64, 172]],
+      [[494, 260], [452, 272]]
+    ];
+    const strokeCracks = (col, lw, blur) => {
+      g.save();
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      if (blur > 0) {
+        g.shadowColor = phase.crackGlow;
+        g.shadowBlur = blur;
+      }
+      for (const p of crackPaths) {
+        g.beginPath();
+        g.moveTo(p[0][0], p[0][1]);
+        for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]);
+        g.stroke();
+      }
+      g.restore();
+    };
+    strokeCracks(phase.crackGlow, 20, 28);
+    strokeCracks(phase.crack, 11, 14);
+    strokeCracks('#fff6ff', 4.2, 6);
+
+    // Moldura neon fina ao redor da face
+    g.save();
+    g.strokeStyle = phase.crack;
+    g.shadowColor = phase.crackGlow;
+    g.shadowBlur = 16;
+    g.lineWidth = 7;
+    g.strokeRect(4, 4, size - 8, size - 8);
+    g.restore();
+
+    // Sombra projetada pelas sobrancelhas sobre os olhos
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    g.fillRect(46, 152, 184, 52);
+    g.fillRect(282, 152, 184, 52);
+
+    // Olhos com profundidade e brilho intenso
+    const drawEye = (ex, ey, side) => {
+      // Cavidade escura do olho
+      g.fillStyle = '#120703';
+      g.fillRect(ex - 72, ey - 52, 144, 102);
+      g.strokeStyle = '#ffbe70';
+      g.lineWidth = 5;
+      g.strokeRect(ex - 72, ey - 52, 144, 102);
+      // Brilho interno amarelo/laranja
+      g.save();
+      g.shadowColor = '#ffd000';
+      g.shadowBlur = 22;
+      const eg = g.createLinearGradient(ex, ey - 38, ex, ey + 42);
+      eg.addColorStop(0, '#ffffcc');
+      eg.addColorStop(0.45, '#ffd43b');
+      eg.addColorStop(1, '#ff7700');
+      g.fillStyle = eg;
+      g.fillRect(ex - 54, ey - 18, 108, 56);
+      g.restore();
+      // Reflexo branco brilhante
+      g.fillStyle = '#ffffff';
+      g.fillRect(ex + (side * -14) - 18, ey - 10, 26, 26);
+    };
+    drawEye(152, 204, -1);
+    drawEye(360, 204, 1);
+
+    // Sobrancelhas grossas em 3D com gradiente e contorno forte
+    const drawBrow = (pts) => {
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,0.6)';
+      g.shadowBlur = 12;
+      g.shadowOffsetY = 8;
+      const bg = g.createLinearGradient(0, 96, 0, 198);
+      bg.addColorStop(0, '#6e3415');
+      bg.addColorStop(1, '#2b1105');
+      g.fillStyle = bg;
+      g.strokeStyle = '#140702';
+      g.lineWidth = 9;
+      g.lineJoin = 'round';
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+
+      // Highlight superior da sobrancelha
+      g.strokeStyle = 'rgba(255,215,155,0.45)';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(pts[0][0] + 6, pts[0][1] + 6);
+      g.lineTo(pts[1][0] - 6, pts[1][1] + 6);
+      g.stroke();
+    };
+    drawBrow([[52, 100], [238, 148], [226, 194], [44, 146]]);
+    drawBrow([[460, 100], [274, 148], [286, 194], [468, 146]]);
+
+    // Nariz chanfrado em 3D
+    g.fillStyle = '#4f240e';
+    g.beginPath();
+    g.moveTo(256, 224);
+    g.lineTo(292, 276);
+    g.lineTo(220, 276);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(255,220,170,0.22)';
+    g.beginPath();
+    g.moveTo(256, 224);
+    g.lineTo(256, 276);
+    g.lineTo(220, 276);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#180903';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(256, 224);
+    g.lineTo(292, 276);
+    g.lineTo(220, 276);
+    g.closePath();
+    g.stroke();
+
+    // Boca larga profunda com moldura escura
+    g.fillStyle = '#120503';
+    g.fillRect(68, 298, 376, 148);
+    const mouthBg = g.createLinearGradient(0, 308, 0, 434);
+    if (phaseId === 3) {
+      mouthBg.addColorStop(0, '#360730');
+      mouthBg.addColorStop(0.55, '#a11fb8');
+      mouthBg.addColorStop(1, '#ff77ff');
+    } else if (phaseId === 2) {
+      mouthBg.addColorStop(0, '#0a1f36');
+      mouthBg.addColorStop(0.55, '#196ba8');
+      mouthBg.addColorStop(1, '#5cd6ff');
+    } else {
+      mouthBg.addColorStop(0, '#2e0704');
+      mouthBg.addColorStop(0.55, '#8f1b10');
+      mouthBg.addColorStop(1, '#d9381e');
+    }
+    g.fillStyle = mouthBg;
+    g.fillRect(82, 312, 348, 120);
+
+    // Dentes pontudos sombreados
+    const teeth = 5;
+    const tw = 348 / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const tx = 82 + i * tw;
+      const tg = g.createLinearGradient(tx, 312, tx + tw, 376);
+      tg.addColorStop(0, '#ffffff');
+      tg.addColorStop(1, '#d8c8b4');
+      g.fillStyle = tg;
+      g.strokeStyle = '#1a0a04';
+      g.lineWidth = 4.5;
+      // Superior
+      g.beginPath();
+      g.moveTo(tx + 3, 312);
+      g.lineTo(tx + tw - 3, 312);
+      g.lineTo(tx + tw * 0.5, 372);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      // Inferior
+      g.beginPath();
+      g.moveTo(tx + 3, 432);
+      g.lineTo(tx + tw - 3, 432);
+      g.lineTo(tx + tw * 0.5, 376);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+
+    // Borda externa da boca
+    g.strokeStyle = '#2d1106';
+    g.lineWidth = 8;
+    g.strokeRect(68, 298, 376, 148);
+
+    faceCache[phaseId] = c;
+    return c;
+  }
+
+  // Banco de 100 novos padrões únicos de obstáculos para o modo infinito
+  const INFINITE_PATTERNS = (() => {
+    const list = [];
+    const kinds = ['totem', 'spikes_side', 'spikes_top', 'laser', 'saw_slide', 'low_spikes', 'low_laser', 'low_totem'];
+    const holes = ['left', 'right', 'duck', 'jump'];
+    for (let i = 0; i < NEW_PATTERN_COUNT; i++) {
+      const kind = kinds[(i * 3 + Math.floor(i / 5)) % kinds.length];
+      let hole = holes[(i * 2 + Math.floor(i / 3)) % holes.length];
+      if (kind === 'spikes_top') hole = 'duck';
+      else if (kind === 'low_spikes' || kind === 'low_laser' || kind === 'low_totem') hole = 'jump';
+      else if (kind === 'spikes_side' || kind === 'saw_slide') hole = (i % 2 === 0 ? 'left' : 'right');
+      const slides = (kind === 'saw_slide') || (hole !== 'duck' && i % 3 === 0);
+      const slideSpeed = 3.2 + (i % 7) * 0.25;
+      list.push({
+        id: i + 1,
+        kind,
+        hole,
+        slides,
+        slideSpeed
+      });
+    }
+    return list;
+  })();
+
+  function createWall(num, zPos) {
+    const phase = getPhaseForWall(num);
+    let kind = 'totem';
+    let hole = 'left';
+    let slides = false;
+    let slideSpeed = 3.3;
+
+    if (num === 1) {
+      hole = 'left';
+    } else if (num === 2) {
+      hole = 'right';
+    } else if (num === 3) {
+      hole = 'left';
+    } else if (num <= 11) {
+      const seq = ['left', 'right', 'jump', 'duck', 'left', 'right'];
+      hole = seq[num % seq.length];
+      if (hole === 'jump') kind = 'low_spikes';
+      else if (num >= 8 && num % 3 === 0) kind = 'spikes_side';
+    } else if (num <= 22) {
+      const seq = ['right', 'jump', 'left', 'duck', 'left', 'right'];
+      hole = seq[num % seq.length];
+      if (hole === 'jump') kind = (num % 2 === 0 ? 'low_spikes' : 'low_laser');
+      else if (num % 4 === 0) {
+        kind = hole === 'duck' ? 'spikes_top' : 'spikes_side';
+      } else if (num % 5 === 0) {
+        kind = 'laser';
+      }
+    } else if (num <= 32) {
+      const seq = ['left', 'right', 'jump', 'duck'];
+      hole = seq[num % seq.length];
+      if (hole === 'jump') kind = 'low_totem';
+      else if (hole === 'duck') kind = 'spikes_top';
+      else {
+        kind = num % 4 === 0 ? 'saw_slide' : 'totem';
+        slides = true;
+      }
+      slideSpeed = 3.3;
+    } else if (num <= 50) {
+      const seq = ['left', 'jump', 'right', 'duck', 'right', 'left'];
+      hole = seq[num % seq.length];
+      if (hole === 'jump') kind = (num % 3 === 0 ? 'low_spikes' : 'low_laser');
+      else if (hole === 'duck') kind = (num % 8 === 0 ? 'spikes_top' : 'laser');
+      else {
+        kind = num % 3 === 0 ? 'spikes_side' : 'totem';
+        slides = num % 3 !== 0;
+      }
+      slideSpeed = 3.7;
+    } else {
+      // Usa os 100 novos padrões em loop infinito!
+      const pat = INFINITE_PATTERNS[(num - 51) % INFINITE_PATTERNS.length];
+      kind = pat.kind;
+      hole = pat.hole;
+      slides = pat.slides;
+      slideSpeed = pat.slideSpeed;
+    }
+
+    const slideFrom = hole === 'left' ? 'right' : 'left';
+    const targetBlockX = hole === 'left' ? 1 : 0;
+    const startBlockX = slides ? (slideFrom === 'left' ? 1 : 0) : targetBlockX;
+
+    return {
+      num,
+      phase,
+      kind, // 'totem' | 'spikes_side' | 'spikes_top' | 'laser' | 'saw_slide'
+      hole, // 'left' | 'right' | 'duck'
+      z: zPos,
+      slides,
+      slideSpeed,
+      slideFrom,
+      slideX: startBlockX,
+      targetX: targetBlockX,
+      slidePhase: Math.random() * Math.PI * 2,
+      locked: true,
+      resolved: false,
+      hit: false,
+      alpha: 1
+    };
+  }
+
+  function appendNextWall() {
+    const num = nextWallNum++;
+    const phase = getPhaseForWall(num);
+    if (num === 1) {
+      lastWallZ = 6.2;
+    } else {
+      const prevPhase = getPhaseForWall(num - 1);
+      const gap = prevPhase.id !== phase.id ? phase.spacing + 1.4 : phase.spacing;
+      lastWallZ += gap;
+    }
+    walls.push(createWall(num, lastWallZ));
+  }
+
+  function generateWalls() {
+    walls = [];
+    nextWallNum = 1;
+    lastWallZ = 6.2;
+    for (let i = 0; i < 18; i++) {
+      appendNextWall();
+    }
+  }
+
+  function resize() {
+    const stage = document.getElementById('stage');
+    const rect = stage.getBoundingClientRect();
+    viewW = Math.max(200, rect.width);
+    viewH = Math.max(200, rect.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function initSparks() {
+    sparks = [];
+    // Brasas, poeira luminosa e faíscas de lava em 3D (igual ao vídeo)
+    for (let i = 0; i < 92; i++) {
+      const isLava = i % 3 === 0;
+      const side = i % 2 === 0 ? -1 : 1;
+      sparks.push({
+        kind: isLava ? 'lava' : (i % 5 === 0 ? 'dust' : 'ember'),
+        x: isLava ? side * (0.82 + Math.random() * 0.22) : (Math.random() * 2 - 1) * 1.12,
+        y: isLava ? (0.75 + Math.random() * 0.65) : (Math.random() * 2.5 - 1.25),
+        z: 0.8 + Math.random() * 18,
+        vy: isLava ? (0.7 + Math.random() * 1.1) : (0.18 + Math.random() * 0.55),
+        vx: (Math.random() - 0.5) * 0.22,
+        size: isLava ? (2.2 + Math.random() * 3.0) : (i % 5 === 0 ? (1.2 + Math.random() * 2.2) : (1.8 + Math.random() * 2.8)),
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.45 + Math.random() * 0.55
+      });
+    }
+  }
+
+  function spawnImpact(color, count = 20) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 120 + Math.random() * 340;
+      impactParticles.push({
+        x: viewW * 0.5 + (Math.random() - 0.5) * 90,
+        y: viewH * 0.48 + (Math.random() - 0.5) * 90,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 60,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+        size: 4 + Math.random() * 9,
+        color
+      });
+    }
+  }
+
+  function spawnConfetti() {
+    confetti = [];
+    const colors = ['#ffe44d', '#ff6b35', '#48d1ff', '#e04cff', '#5df29e', '#ffffff'];
+    for (let i = 0; i < 90; i++) {
+      confetti.push({
+        x: Math.random() * viewW,
+        y: -20 - Math.random() * viewH * 0.5,
+        vx: (Math.random() - 0.5) * 120,
+        vy: 140 + Math.random() * 200,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 8,
+        w: 7 + Math.random() * 7,
+        h: 10 + Math.random() * 10,
+        color: colors[i % colors.length]
+      });
+    }
+  }
+
+  function triggerJump() {
+    if (state !== 'playing') return;
+    if (!isJumping) {
+      isJumping = true;
+      jumpVy = -4.25; // impulso forte para cima
+      playerPose = 'jump';
+      poseLockedForWall = -1;
+      poseReleaseTimer = 0;
+      playTone(240, 0.14, 'triangle', 0.34, 620);
+      updatePadHighlight();
+    }
+  }
+
+  // Controles de pose (pulo tem física própria com gravidade; deslizes mantêm até passar da parede)
+  function setPose(pose, fromTap = false) {
+    if (state !== 'playing') return;
+    if (pose === 'jump') {
+      triggerJump();
+      return;
+    }
+    if (pose !== playerPose && pose !== 'center') {
+      playDodgeSfx();
+    }
+    playerPose = pose;
+    if (fromTap && pose !== 'center') {
+      poseLockedForWall = currentWallIndex;
+      poseReleaseTimer = 1.25;
+    } else if (pose === 'center') {
+      poseLockedForWall = -1;
+      poseReleaseTimer = 0;
+    }
+    updatePadHighlight();
+  }
+
+  function updatePadHighlight() {
+    document.getElementById('btnJump').classList.toggle('pressed', isJumping);
+    document.getElementById('btnLeft').classList.toggle('pressed', playerPose === 'left');
+    document.getElementById('btnDuck').classList.toggle('pressed', playerPose === 'duck');
+    document.getElementById('btnRight').classList.toggle('pressed', playerPose === 'right');
+  }
+
+  function syncHeldPose() {
+    if (heldInputs.jump) setPose('jump', false);
+    else if (heldInputs.left) setPose('left', false);
+    else if (heldInputs.right) setPose('right', false);
+    else if (heldInputs.duck) setPose('duck', false);
+    else if (!gyroEnabled && poseReleaseTimer <= 0 && poseLockedForWall === -1) {
+      playerPose = 'center';
+      updatePadHighlight();
+    }
+  }
+
+  function startGame(customStartWall = null, resumeData = null) {
+    ensureAudio();
+    if (resumeData) {
+      currentDiff = resumeData.currentDiff || currentDiff;
+      veryEasyInfinite = !!resumeData.veryEasyInfinite;
+      speedMultiplier = currentDiff === 'very_easy' ? 0.72
+        : currentDiff === 'easy' ? 0.85
+        : currentDiff === 'insane' ? 1.28
+        : 1.0;
+      startAtWall = Math.max(1, resumeData.wallNum || 1);
+    } else if (typeof customStartWall === 'number' && customStartWall >= 1) {
+      startAtWall = customStartWall;
+    }
+    generateWalls();
+    while (walls.length < startAtWall + 16) {
+      appendNextWall();
+    }
+    currentWallIndex = startAtWall - 1;
+    const deltaZ = walls[currentWallIndex].z - 6.2;
+    for (let i = 0; i < walls.length; i++) walls[i].z -= deltaZ;
+    lastWallZ -= deltaZ;
+    activeBannerPhase = walls[currentWallIndex].phase;
+    if (resumeData) {
+      lives = Math.max(1, Math.min(MAX_LIVES, resumeData.lives || MAX_LIVES));
+      hits = resumeData.hits || 0;
+      dodged = resumeData.dodged || 0;
+    } else {
+      lives = MAX_LIVES;
+      hits = 0;
+      dodged = 0;
+      saveProgress();
+    }
+    renderHearts();
+    playerPose = 'center';
+    heldInputs = { left: false, right: false, duck: false, jump: false };
+    poseReleaseTimer = 0;
+    poseLockedForWall = -1;
+    currentSpeed = PHASES[0].speed;
+    camX = 0;
+    camY = 0;
+    camTilt = 0;
+    jumpY = 0;
+    jumpVy = 0;
+    isJumping = false;
+    landingBump = 0;
+    shakeTime = 0;
+    flashAlpha = 0;
+    worldScroll = 0;
+    beatAccum = 0;
+    beatStep = 0;
+    activeBannerPhase = PHASES[0];
+    bannerTimer = 2.6;
+    impactParticles = [];
+    confetti = [];
+
+    dodgedCountEl.textContent = String(dodged);
+    renderHearts();
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    if (showTouchButtons) touchBar.classList.remove('hidden');
+    else touchBar.classList.add('hidden');
+    topStats.style.display = 'flex';
+    pauseBtn.style.display = 'flex';
+    state = 'playing';
+  }
+
+  function finishGame(isVeryEasyWin = false) {
+    clearProgress();
+    state = 'victory';
+    victoryTimer = 0;
+    touchBar.classList.add('hidden');
+    pauseBtn.style.display = 'none';
+    const reachedWall = isVeryEasyWin ? 50 : dodged;
+    const isRecord = reachedWall > bestWall;
+    if (isRecord) {
+      bestWall = reachedWall;
+      try {
+        localStorage.setItem('dodge_infinite_best_wall', String(bestWall));
+      } catch (e) {}
+    }
+    if (isVeryEasyWin || isRecord) {
+      playVictorySfx();
+      spawnConfetti();
+    } else {
+      playHitSfx();
+    }
+
+    if (isVeryEasyWin) {
+      document.getElementById('endTitle').textContent = 'VOCÊ CONSEGUIU!';
+      document.getElementById('endSubtitle').textContent =
+        `Modo Muito Fácil concluído (50 paredes)! Você desviou de ${dodged} e errou ${hits}.`;
+    } else {
+      document.getElementById('endTitle').textContent = isRecord ? 'NOVO RECORDE!' : 'GAME OVER';
+      document.getElementById('endSubtitle').textContent =
+        isRecord
+          ? `Você chegou na parede ${reachedWall} em Dodge The Infinite Walls!`
+          : `Suas 4 vidas acabaram na parede ${reachedWall}. Tente bater ${bestWall}!`;
+    }
+    document.getElementById('resWall').textContent = String(reachedWall);
+    document.getElementById('resDodged').textContent = String(dodged);
+    document.getElementById('resBest').textContent = String(bestWall);
+    endOverlay.classList.remove('hidden');
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      pauseWallEl.textContent = String(dodged);
+      pauseOverlay.classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'playing';
+      pauseOverlay.classList.add('hidden');
+    }
+  }
+
+  // Projeção 3D simples em perspectiva para corredor 9:16
+  function getProj() {
+    const cx = viewW * 0.5;
+    const cy = viewH * 0.455;
+    const f = Math.min(viewW * 0.92, viewH * 0.62);
+    const halfW = 1.05;
+    const halfH = 1.38;
+    return { cx, cy, f, halfW, halfH };
+  }
+
+  function project(x, y, z, proj) {
+    const zz = Math.max(0.18, z);
+    const s = proj.f / zz;
+    return {
+      x: proj.cx + (x - camX) * s,
+      y: proj.cy + (y - camY) * s,
+      s
+    };
+  }
+
+  // Desenhar corredor em perspectiva Full HD com pilares 3D, iluminação quente das tochas e reflexo de lava
+  function drawCorridor(proj, activePhase) {
+    const { halfW, halfH } = proj;
+    const zNear = 0.25;
+    const zFar = 22.0;
+
+    // Fundo estrelado/escuro no fim do corredor
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+    bgGrad.addColorStop(0, '#05040a');
+    bgGrad.addColorStop(0.5, '#120b18');
+    bgGrad.addColorStop(1, '#060406');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    const farTL = project(-halfW, -halfH, zFar, proj);
+    const farBR = project(halfW, halfH, zFar, proj);
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 34; i++) {
+      const sx = farTL.x + ((i * 73) % 100) / 100 * (farBR.x - farTL.x);
+      const sy = farTL.y + ((i * 41 + Math.floor(elapsedTime * 8)) % 100) / 100 * (farBR.y - farTL.y);
+      ctx.globalAlpha = 0.25 + 0.65 * Math.sin(elapsedTime * 3.2 + i);
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.restore();
+
+    const segLen = 1.65;
+    const offset = worldScroll % segLen;
+    const segCount = Math.ceil((zFar - zNear) / segLen) + 1;
+    const baseSegIdx = Math.floor(worldScroll / segLen);
+
+    for (let i = segCount; i >= 0; i--) {
+      const z0 = Math.max(zNear, i * segLen - offset);
+      const z1 = (i + 1) * segLen - offset;
+      if (z1 <= zNear) continue;
+
+      const shade = Math.max(0.16, 1 - (z0 / zFar) * 0.86);
+      const segId = baseSegIdx + i;
+      const alt = segId % 2 === 0;
+      const hasPillar = segId % 3 === 0 && z0 < 18.5;
+
+      const nTL = project(-halfW, -halfH, z0, proj);
+      const nTR = project(halfW, -halfH, z0, proj);
+      const nBL = project(-halfW, halfH, z0, proj);
+      const nBR = project(halfW, halfH, z0, proj);
+
+      const fTL = project(-halfW, -halfH, z1, proj);
+      const fTR = project(halfW, -halfH, z1, proj);
+      const fBL = project(-halfW, halfH, z1, proj);
+      const fBR = project(halfW, halfH, z1, proj);
+
+      // Teto com gradiente mais escuro ao centro
+      ctx.fillStyle = shadeColor(alt ? '#b8824d' : '#9f6c3c', shade * 0.9);
+      quad(nTL, nTR, fTR, fTL);
+      ctx.strokeStyle = `rgba(28,12,4,${0.55 * shade})`;
+      ctx.lineWidth = Math.max(1, 2.2 * shade);
+      ctx.stroke();
+
+      // Parede esquerda em blocos chanfrados
+      ctx.fillStyle = shadeColor(alt ? '#d1a374' : '#ba8c5e', shade);
+      quad(nTL, fTL, fBL, nBL);
+      ctx.stroke();
+
+      // Parede direita em blocos chanfrados
+      ctx.fillStyle = shadeColor(alt ? '#c29263' : '#ab7d50', shade);
+      quad(nTR, fTR, fBR, nBR);
+      ctx.stroke();
+
+      // Reflexo colorido da lava subindo na base das paredes
+      const bounceCol = activePhase.lavaA;
+      ctx.save();
+      ctx.globalAlpha = 0.19 * shade;
+      ctx.fillStyle = bounceCol;
+      const nLTop = project(-halfW, halfH - 0.55, z0, proj);
+      const fLTop = project(-halfW, halfH - 0.55, z1, proj);
+      const nRTop = project(halfW, halfH - 0.55, z0, proj);
+      const fRTop = project(halfW, halfH - 0.55, z1, proj);
+      quad(nLTop, fLTop, fBL, nBL);
+      quad(nRTop, fRTop, fBR, nBR);
+      ctx.restore();
+
+      // Chão de lajotas de pedra com leve brilho quente
+      ctx.fillStyle = shadeColor(alt ? '#9e7d70' : '#8a6b60', shade * 0.95);
+      quad(nBL, nBR, fBR, fBL);
+      ctx.stroke();
+
+      // Canaletas de lava / energia com veios brilhantes ondulando
+      const lavaW = 0.21;
+      const nLL = project(-halfW, halfH, z0, proj);
+      const nLR = project(-halfW + lavaW, halfH, z0, proj);
+      const fLL = project(-halfW, halfH, z1, proj);
+      const fLR = project(-halfW + lavaW, halfH, z1, proj);
+
+      const nRL = project(halfW - lavaW, halfH, z0, proj);
+      const nRR = project(halfW, halfH, z0, proj);
+      const fRL = project(halfW - lavaW, halfH, z1, proj);
+      const fRR = project(halfW, halfH, z1, proj);
+
+      const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 5.8 + i * 0.9);
+      ctx.fillStyle = shadeColor(activePhase.lavaA, Math.min(1, shade + 0.45));
+      quad(nLL, nLR, fLR, fLL);
+      quad(nRL, nRR, fRR, fRL);
+
+      // Núcleo incandescente central da lava
+      const coreIn = 0.055 + 0.015 * pulse;
+      const nLC1 = project(-halfW + coreIn, halfH, z0, proj);
+      const nLC2 = project(-halfW + lavaW - coreIn, halfH, z0, proj);
+      const fLC1 = project(-halfW + coreIn, halfH, z1, proj);
+      const fLC2 = project(-halfW + lavaW - coreIn, halfH, z1, proj);
+
+      const nRC1 = project(halfW - lavaW + coreIn, halfH, z0, proj);
+      const nRC2 = project(halfW - coreIn, halfH, z0, proj);
+      const fRC1 = project(halfW - lavaW + coreIn, halfH, z1, proj);
+      const fRC2 = project(halfW - coreIn, halfH, z1, proj);
+
+      ctx.fillStyle = shadeColor(activePhase.lavaB, Math.min(1, shade + 0.65));
+      quad(nLC1, nLC2, fLC2, fLC1);
+      quad(nRC1, nRC2, fRC2, fRC1);
+
+      // Linhas de lajotas no chão (com profundidade)
+      for (const lx of [-0.32, 0.32]) {
+        const nm = project(lx, halfH, z0, proj);
+        const fm = project(lx, halfH, z1, proj);
+        ctx.strokeStyle = `rgba(25,12,8,${0.48 * shade})`;
+        ctx.lineWidth = Math.max(1, 1.8 * shade);
+        ctx.beginPath();
+        ctx.moveTo(nm.x, nm.y);
+        ctx.lineTo(fm.x, fm.y);
+        ctx.stroke();
+      }
+      // Linha central do teto
+      const nt = project(0, -halfH, z0, proj);
+      const ft = project(0, -halfH, z1, proj);
+      ctx.beginPath();
+      ctx.moveTo(nt.x, nt.y);
+      ctx.lineTo(ft.x, ft.y);
+      ctx.stroke();
+
+      // Tijolos horizontais nas paredes
+      for (let r = 1; r <= 3; r++) {
+        const yy = -halfH + (halfH * 2 * r) / 4;
+        const lA = project(-halfW, yy, z0, proj);
+        const lB = project(-halfW, yy, z1, proj);
+        const rA = project(halfW, yy, z0, proj);
+        const rB = project(halfW, yy, z1, proj);
+        ctx.strokeStyle = `rgba(34,16,8,${0.42 * shade})`;
+        ctx.beginPath();
+        ctx.moveTo(lA.x, lA.y);
+        ctx.lineTo(lB.x, lB.y);
+        ctx.moveTo(rA.x, rA.y);
+        ctx.lineTo(rB.x, rB.y);
+        ctx.stroke();
+      }
+
+      // Pilares de pedra salientes 3D formando arcos (como na referência Full HD!)
+      if (hasPillar) {
+        const pw = 0.14;
+        const zP = Math.max(zNear + 0.02, (z0 + z1) * 0.5);
+        const pColL = shadeColor('#dec09c', Math.min(1, shade + 0.12));
+        const pColR = shadeColor('#cfb08c', Math.min(1, shade + 0.08));
+        const pSide = shadeColor('#6e4c34', shade);
+
+        // Pilar esquerdo
+        const lOutT = project(-halfW, -halfH, zP, proj);
+        const lInT = project(-halfW + pw, -halfH, zP, proj);
+        const lInB = project(-halfW + pw, halfH, zP, proj);
+        const lOutB = project(-halfW, halfH, zP, proj);
+        ctx.fillStyle = pColL;
+        quad(lOutT, lInT, lInB, lOutB);
+        ctx.strokeStyle = `rgba(40,20,10,${0.5 * shade})`;
+        ctx.stroke();
+        // Face lateral escura do pilar
+        const lSideT = project(-halfW + pw, -halfH, zP + 0.18, proj);
+        const lSideB = project(-halfW + pw, halfH, zP + 0.18, proj);
+        ctx.fillStyle = pSide;
+        quad(lInT, lSideT, lSideB, lInB);
+
+        // Pilar direito
+        const rOutT = project(halfW, -halfH, zP, proj);
+        const rInT = project(halfW - pw, -halfH, zP, proj);
+        const rInB = project(halfW - pw, halfH, zP, proj);
+        const rOutB = project(halfW, halfH, zP, proj);
+        ctx.fillStyle = pColR;
+        quad(rInT, rOutT, rOutB, rInB);
+        ctx.strokeStyle = `rgba(40,20,10,${0.5 * shade})`;
+        ctx.stroke();
+        const rSideT = project(halfW - pw, -halfH, zP + 0.18, proj);
+        const rSideB = project(halfW - pw, halfH, zP + 0.18, proj);
+        ctx.fillStyle = pSide;
+        quad(rSideT, rInT, rInB, rSideB);
+      }
+
+      // Tochas acesas com halo quente na parede
+      if (segId % 2 === 0 && z0 < 16.5) {
+        const zTorch = (z0 + z1) * 0.5;
+        drawTorch(-halfW + 0.04, -0.08, zTorch, 1, proj, shade);
+        drawTorch(halfW - 0.04, -0.08, zTorch, -1, proj, shade);
+      }
+    }
+
+    // Partículas 3D realistas (brasas, poeira iluminada e faíscas da lava com halo radial)
+    for (const sp of sparks) {
+      const p = project(sp.x, sp.y, sp.z, proj);
+      const depthFade = Math.max(0.12, Math.min(1, 1 - sp.z / 19));
+      const twinkle = 0.72 + 0.28 * Math.sin(elapsedTime * 6.5 + sp.phase);
+      const r = Math.max(1.2, sp.size * (p.s / 230));
+      const coreCol = sp.kind === 'dust'
+        ? '#fffaf0'
+        : (activePhase.id === 2 ? '#d6f8ff' : activePhase.id === 3 ? '#ffd6ff' : activePhase.id === 4 ? '#ffdbc2' : '#fff3b8');
+      const glowCol = sp.kind === 'dust' ? 'rgba(255,240,200,0.45)' : activePhase.crackGlow;
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.95, sp.alpha * depthFade * twinkle);
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * (sp.kind === 'lava' ? 3.2 : 2.3));
+      g.addColorStop(0, coreCol);
+      g.addColorStop(0.35, sp.kind === 'lava' ? activePhase.crack : glowCol);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * (sp.kind === 'lava' ? 3.2 : 2.3), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Núcleo nítido
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(0.8, r * 0.48), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawTorch(x, y, z, inward, proj, shade) {
+    const base = project(x, y + 0.27, z, proj);
+    const tip = project(x + inward * 0.14, y - 0.04, z, proj);
+    const size = Math.max(2, base.s * 0.046);
+    const t = elapsedTime;
+    const phase = z * 2.7 + (x > 0 ? 1.9 : 0.0);
+
+    // Suporte metálico na parede
+    ctx.save();
+    ctx.strokeStyle = '#241814';
+    ctx.lineWidth = Math.max(1.5, size * 0.55);
+    ctx.beginPath();
+    ctx.moveTo(base.x, base.y - size * 0.4);
+    ctx.lineTo(tip.x - inward * size * 0.1, tip.y + size * 1.4);
+    ctx.stroke();
+
+    // Cabo de madeira da tocha com brilho na ponta
+    ctx.strokeStyle = '#4a2811';
+    ctx.lineWidth = Math.max(2.2, size * 0.95);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(base.x, base.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+
+    // Arandela/cesta de ferro em volta da ponta
+    ctx.fillStyle = '#2b201c';
+    ctx.beginPath();
+    ctx.moveTo(tip.x - size * 0.8, tip.y - size * 0.05);
+    ctx.lineTo(tip.x + size * 0.8, tip.y - size * 0.05);
+    ctx.lineTo(tip.x + size * 0.52, tip.y + size * 0.72);
+    ctx.lineTo(tip.x - size * 0.52, tip.y + size * 0.72);
+    ctx.closePath();
+    ctx.fill();
+
+    // Carvão/brasa incandescente no topo do cabo
+    ctx.fillStyle = '#ff6a00';
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y - size * 0.1, size * 0.62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fogo realista animado com múltiplas camadas de turbulência
+    const flick = 0.9 + 0.18 * Math.sin(t * 17 + phase) + 0.1 * Math.cos(t * 29 + phase * 1.3);
+    const sway1 = Math.sin(t * 13 + phase) * size * 0.52 + Math.cos(t * 23 + phase) * size * 0.2;
+    const sway2 = Math.cos(t * 19 + phase) * size * 0.34;
+    const r = Math.max(3, size * 2.25 * flick);
+    const fx = tip.x;
+    const fy = tip.y - size * 0.12;
+
+    // Luz ambiente quente irradiando pela parede de pedra
+    ctx.globalAlpha = Math.min(1, (shade + 0.3) * (0.88 + 0.12 * Math.sin(t * 15 + phase)));
+    const wallGlow = ctx.createRadialGradient(fx, fy - r * 0.5, r * 0.1, fx, fy - r * 0.35, r * 3.4);
+    wallGlow.addColorStop(0, 'rgba(255,220,110,0.68)');
+    wallGlow.addColorStop(0.28, 'rgba(255,120,10,0.34)');
+    wallGlow.addColorStop(0.65, 'rgba(220,55,0,0.12)');
+    wallGlow.addColorStop(1, 'rgba(255,50,0,0)');
+    ctx.fillStyle = wallGlow;
+    ctx.beginPath();
+    ctx.arc(fx, fy - r * 0.35, r * 3.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fumaça quente sutil subindo acima da chama
+    for (let sIdx = 0; sIdx < 2; sIdx++) {
+      const sp = ((t * 1.2 + phase * 0.3 + sIdx * 0.5) % 1);
+      const sx = fx + sway1 * (0.8 + sp * 1.4) + Math.sin(t * 4 + sIdx * 2 + phase) * r * 0.25;
+      const sy = fy - r * (1.8 + sp * 2.3);
+      ctx.globalAlpha = Math.max(0, (1 - sp) * 0.16 * shade);
+      ctx.fillStyle = '#382a24';
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * (0.35 + sp * 0.55), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Função para desenhar cada camada orgânica da chama (curvas Bézier ondulantes)
+    const drawFlameLayer = (wMul, hMul, tipShift, fillCol, alpha) => {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = fillCol;
+      const hw = r * wMul;
+      const hh = r * hMul;
+      ctx.beginPath();
+      ctx.moveTo(fx - hw * 0.55, fy + r * 0.1);
+      ctx.bezierCurveTo(
+        fx - hw * 1.05, fy - hh * 0.32,
+        fx - hw * 0.35 + tipShift * 0.5, fy - hh * 0.72,
+        fx + tipShift, fy - hh
+      );
+      ctx.bezierCurveTo(
+        fx + hw * 0.42 + tipShift * 0.45, fy - hh * 0.68,
+        fx + hw * 1.02, fy - hh * 0.30,
+        fx + hw * 0.55, fy + r * 0.1
+      );
+      ctx.quadraticCurveTo(fx, fy + r * 0.32, fx - hw * 0.55, fy + r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    // 4 camadas de fogo real (vermelho -> laranja -> dourado -> branco quente)
+    ctx.globalCompositeOperation = 'screen';
+    drawFlameLayer(0.95, 2.35, sway1, 'rgba(255, 55, 0, 0.92)', Math.min(1, shade + 0.35));
+    drawFlameLayer(0.76, 1.92, sway1 * 0.78 + sway2 * 0.3, 'rgba(255, 140, 0, 0.96)', Math.min(1, shade + 0.45));
+    drawFlameLayer(0.52, 1.42, sway2 * 0.7, 'rgba(255, 224, 64, 0.98)', Math.min(1, shade + 0.55));
+    drawFlameLayer(0.28, 0.88, sway2 * 0.35, 'rgba(255, 252, 220, 1.0)', Math.min(1, shade + 0.65));
+
+    // Faíscas/brasas vivas se soltando da ponta da chama
+    ctx.globalCompositeOperation = 'lighter';
+    for (let eIdx = 0; eIdx < 4; eIdx++) {
+      const ep = ((t * (1.8 + eIdx * 0.35) + phase + eIdx * 0.37) % 1);
+      const ex = fx + Math.sin(t * 7 + eIdx * 2.1 + phase) * r * (0.3 + ep * 0.55) + sway1 * ep * 0.5;
+      const ey = fy - r * (0.9 + ep * 2.45);
+      const er = Math.max(0.9, r * 0.14 * (1 - ep * 0.55));
+      ctx.globalAlpha = Math.max(0, (1 - ep) * 0.95 * Math.min(1, shade + 0.3));
+      ctx.fillStyle = ep < 0.4 ? '#fff6a8' : '#ff8c1a';
+      ctx.beginPath();
+      ctx.arc(ex, ey, er, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function quad(a, b, c, d) {
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(c.x, c.y);
+    ctx.lineTo(d.x, d.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function shadeColor(hex, factor) {
+    const clean = hex.replace('#', '');
+    const num = parseInt(clean, 16);
+    const r = Math.min(255, Math.max(0, Math.round(((num >> 16) & 255) * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(((num >> 8) & 255) * factor)));
+    const b = Math.min(255, Math.max(0, Math.round((num & 255) * factor)));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // Desenhar parede de blocos monstro com profundidade 3D extrudada e sombra no chão
+  function drawWall(wall, isNext, proj) {
+    const z = wall.z;
+    if (z <= 0.22 || z > 20.5) return;
+
+    const { halfW, halfH } = proj;
+    const faceImg = getBlockFace(wall.phase.id);
+
+    const tl = project(-halfW, -halfH, z, proj);
+    const br = project(halfW, halfH, z, proj);
+    const fullW = br.x - tl.x;
+    const fullH = br.y - tl.y;
+
+    const depth = 0.28;
+    const tlB = project(-halfW, -halfH, z + depth, proj);
+    const brB = project(halfW, halfH, z + depth, proj);
+
+    const alpha = Math.min(1, wall.alpha) * Math.max(0.32, Math.min(1, 1.15 - z / 22));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    const colW = fullW / 2;
+    const rowH3 = fullH / 3;
+
+    // Sombra escura projetada no chão na frente da parede
+    const shadowGrad = ctx.createLinearGradient(0, br.y - fullH * 0.08, 0, br.y + fullH * 0.14);
+    shadowGrad.addColorStop(0, 'rgba(0,0,0,0.48)');
+    shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shadowGrad;
+    ctx.fillRect(tl.x, br.y - 2, fullW, fullH * 0.14);
+
+    // Helpers realistas 3D para espinhos metálicos facetados, placas blindadas, serra circular e lasers
+    const drawHazardStripes = (x, y, w, h) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.fillStyle = '#1f1b18';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#eab308';
+      const step = Math.max(8, h * 0.85);
+      for (let sx = x - h; sx < x + w + h; sx += step * 2) {
+        ctx.beginPath();
+        ctx.moveTo(sx, y);
+        ctx.lineTo(sx + step, y);
+        ctx.lineTo(sx + step - h, y + h);
+        ctx.lineTo(sx - h, y + h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    const drawRivets = (x, y, w, h, cols, rows) => {
+      const r = Math.max(1.5, Math.min(w, h) * 0.032);
+      for (let ry = 0; ry < rows; ry++) {
+        for (let rx = 0; rx < cols; rx++) {
+          const px = x + (cols === 1 ? w * 0.5 : (w * 0.1) + (rx / (cols - 1)) * w * 0.8);
+          const py = y + (rows === 1 ? h * 0.5 : (h * 0.1) + (ry / (rows - 1)) * h * 0.8);
+          ctx.fillStyle = '#14171c';
+          ctx.beginPath();
+          ctx.arc(px + 1, py + 1, r * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+          const rg = ctx.createRadialGradient(px - r * 0.3, py - r * 0.3, r * 0.1, px, py, r);
+          rg.addColorStop(0, '#eef4fb');
+          rg.addColorStop(0.6, '#7f8c9a');
+          rg.addColorStop(1, '#262b33');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    };
+
+    // Estaca de aço 3D facetada (lado claro + lado sombreado + base de encaixe + ponta reflexiva)
+    const drawSpikeRowHorizontal = (x, y, w, h, count, pointingDown) => {
+      const sw = w / count;
+      for (let i = 0; i < count; i++) {
+        const sx = x + i * sw;
+        const pad = sw * 0.08;
+        const midX = sx + sw * 0.5;
+        const baseY = pointingDown ? y : y + h;
+        const tipY = pointingDown ? y + h : y;
+
+        // Sombra suave sob cada estaca
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.beginPath();
+        ctx.moveTo(sx + pad + 3, baseY);
+        ctx.lineTo(sx + sw - pad + 4, baseY);
+        ctx.lineTo(midX + 4, tipY + (pointingDown ? 4 : -4));
+        ctx.closePath();
+        ctx.fill();
+
+        // Face esquerda iluminada
+        const lg = ctx.createLinearGradient(sx, baseY, midX, tipY);
+        lg.addColorStop(0, '#e8eef5');
+        lg.addColorStop(0.55, '#aeb8c4');
+        lg.addColorStop(1, '#ffdede');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(sx + pad, baseY);
+        ctx.lineTo(midX, baseY);
+        ctx.lineTo(midX, tipY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Face direita em sombra metálica
+        const dg = ctx.createLinearGradient(midX, baseY, sx + sw, tipY);
+        dg.addColorStop(0, '#5a6675');
+        dg.addColorStop(0.6, '#2b323b');
+        dg.addColorStop(1, '#7a1616');
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.moveTo(midX, baseY);
+        ctx.lineTo(sx + sw - pad, baseY);
+        ctx.lineTo(midX, tipY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Ponta avermelhada brilhante (corte afiado)
+        ctx.fillStyle = '#c81e1e';
+        ctx.beginPath();
+        ctx.moveTo(midX - sw * 0.14, baseY + (tipY - baseY) * 0.68);
+        ctx.lineTo(midX + sw * 0.14, baseY + (tipY - baseY) * 0.68);
+        ctx.lineTo(midX, tipY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Linha central metálica brilhante
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = Math.max(1, 2.2 - z * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(midX, baseY);
+        ctx.lineTo(midX, tipY);
+        ctx.stroke();
+
+        // Base circular / colarinho de aço
+        ctx.fillStyle = '#252a32';
+        ctx.fillRect(sx + pad * 0.5, pointingDown ? baseY - 3 : baseY - 5, sw - pad, 8);
+      }
+    };
+
+    const drawSpikeColVertical = (x, y, w, h, count, pointingRight) => {
+      const sh = h / count;
+      for (let i = 0; i < count; i++) {
+        const sy = y + i * sh;
+        const pad = sh * 0.08;
+        const midY = sy + sh * 0.5;
+        const baseX = pointingRight ? x : x + w;
+        const tipX = pointingRight ? x + w : x;
+
+        // Sombra projetada
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.beginPath();
+        ctx.moveTo(baseX, sy + pad + 4);
+        ctx.lineTo(tipX + (pointingRight ? 3 : -3), midY + 4);
+        ctx.lineTo(baseX, sy + sh - pad + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Face superior iluminada
+        const lg = ctx.createLinearGradient(baseX, sy, tipX, midY);
+        lg.addColorStop(0, '#f2f7fc');
+        lg.addColorStop(0.6, '#b0bcc9');
+        lg.addColorStop(1, '#ffd4d4');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(baseX, sy + pad);
+        ctx.lineTo(tipX, midY);
+        ctx.lineTo(baseX, midY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Face inferior escura
+        const dg = ctx.createLinearGradient(baseX, midY, tipX, sy + sh);
+        dg.addColorStop(0, '#5a6675');
+        dg.addColorStop(0.65, '#252c35');
+        dg.addColorStop(1, '#6e1414');
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.moveTo(baseX, midY);
+        ctx.lineTo(tipX, midY);
+        ctx.lineTo(baseX, sy + sh - pad);
+        ctx.closePath();
+        ctx.fill();
+
+        // Ponta avermelhada
+        ctx.fillStyle = '#cf1b1b';
+        ctx.beginPath();
+        ctx.moveTo(baseX + (tipX - baseX) * 0.68, midY - sh * 0.14);
+        ctx.lineTo(tipX, midY);
+        ctx.lineTo(baseX + (tipX - baseX) * 0.68, midY + sh * 0.14);
+        ctx.closePath();
+        ctx.fill();
+
+        // Vinco central brilhante
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = Math.max(1, 2.2 - z * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(baseX, midY);
+        ctx.lineTo(tipX, midY);
+        ctx.stroke();
+
+        // Colarinho de aço na base
+        ctx.fillStyle = '#1f242c';
+        ctx.fillRect(pointingRight ? baseX - 3 : baseX - 5, sy + pad * 0.6, 8, sh - pad * 1.2);
+      }
+    };
+
+    const drawLaserBeam = (x, y, w, h, color) => {
+      ctx.save();
+      const horizontal = w > h;
+      // Halo externo intenso
+      ctx.shadowColor = color;
+      ctx.shadowBlur = Math.max(10, 32 - z * 0.9);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(x - (horizontal ? 0 : h * 0), y - (horizontal ? h * 0.45 : 0), horizontal ? w : w * 1.8, horizontal ? h * 1.9 : h);
+      // Núcleo saturado
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+      // Linha branca incandescente central
+      ctx.fillStyle = '#ffffff';
+      if (horizontal) {
+        ctx.fillRect(x, y + h * 0.28, w, h * 0.44);
+      } else {
+        ctx.fillRect(x + w * 0.28, y, w * 0.44, h);
+      }
+      // Pulso elétrico ondulando dentro do laser
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1, 2.2 - z * 0.08);
+      ctx.beginPath();
+      const steps = 10;
+      for (let k = 0; k <= steps; k++) {
+        const f = k / steps;
+        const jit = Math.sin(elapsedTime * 28 + k * 2.1 + wall.num) * (horizontal ? h * 0.42 : w * 0.42);
+        const px = horizontal ? x + f * w : x + w * 0.5 + jit;
+        const py = horizontal ? y + h * 0.5 + jit : y + f * h;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const drawSteelPlate = (x, y, w, h, borderCol) => {
+      // Base metálica escovada com profundidade
+      const pg = ctx.createLinearGradient(x, y, x + w, y + h);
+      pg.addColorStop(0, '#5a616b');
+      pg.addColorStop(0.28, '#3b4048');
+      pg.addColorStop(0.65, '#4c535d');
+      pg.addColorStop(1, '#1f2329');
+      ctx.fillStyle = pg;
+      ctx.fillRect(x, y, w, h);
+
+      // Riscos horizontais de aço escovado
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1.2;
+      const lines = Math.min(18, Math.max(6, Math.floor(h / 18)));
+      for (let li = 1; li < lines; li++) {
+        const ly = y + (li / lines) * h;
+        ctx.beginPath();
+        ctx.moveTo(x + 4, ly);
+        ctx.lineTo(x + w - 4, ly);
+        ctx.stroke();
+      }
+
+      // Chanfro metálico 3D
+      ctx.strokeStyle = 'rgba(255,255,255,0.38)';
+      ctx.lineWidth = Math.max(2, 5 - z * 0.16);
+      ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      ctx.strokeStyle = 'rgba(0,0,0,0.68)';
+      ctx.strokeRect(x + 6, y + 6, Math.max(0, w - 12), Math.max(0, h - 12));
+
+      if (borderCol) {
+        ctx.save();
+        ctx.strokeStyle = borderCol;
+        ctx.shadowColor = borderCol;
+        ctx.shadowBlur = Math.max(4, 14 - z * 0.5);
+        ctx.lineWidth = Math.max(1.5, 3 - z * 0.1);
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+      }
+    };
+
+    if (wall.hole === 'jump') {
+      const blockH = fullH * 0.36;
+      const topY = br.y - blockH;
+      if (wall.kind === 'low_spikes') {
+        // Viga metálica baixa + espinhos 3D apontando para cima!
+        const beamH = blockH * 0.38;
+        drawSteelPlate(tl.x, br.y - beamH, fullW, beamH, '#ff3b30');
+        drawHazardStripes(tl.x + 6, br.y - beamH + 4, fullW - 12, beamH * 0.42);
+        drawSpikeRowHorizontal(tl.x + fullW * 0.02, br.y - beamH - blockH * 0.72, fullW * 0.96, blockH * 0.72, 6, false);
+      } else if (wall.kind === 'low_laser') {
+        // Projetores laterais baixos + 2 feixes de laser horizontais
+        const emW = fullW * 0.095;
+        drawSteelPlate(tl.x, topY, emW, blockH, wall.phase.crack);
+        drawSteelPlate(br.x - emW, topY, emW, blockH, wall.phase.crack);
+        for (let r = 0; r < 2; r++) {
+          const ly = topY + (r + 0.35) * (blockH * 0.46);
+          const lh = Math.max(6, blockH * 0.22);
+          drawLaserBeam(tl.x + emW * 0.85, ly, fullW - emW * 1.7, lh, wall.phase.crack);
+        }
+      } else {
+        // 2 blocos de pedra baixos (pular por cima!)
+        const bw = colW;
+        for (let c = 0; c < 2; c++) {
+          ctx.drawImage(faceImg, tl.x + c * bw, topY, bw + 0.5, blockH + 0.5);
+        }
+      }
+      if (isNext && wall.phase.showArrows) {
+        drawHoleHighlight(tl.x + 2, tl.y + 2, fullW - 4, topY - tl.y - 6, z);
+      }
+    } else if (wall.hole === 'duck') {
+      const blockH = fullH * 0.34;
+      const bw = colW;
+      if (wall.kind === 'spikes_top') {
+        // Extrusão 3D escura atrás da viga de ferro
+        const backBottomY = tlB.y + (brB.y - tlB.y) * 0.22;
+        ctx.fillStyle = '#15171b';
+        ctx.beginPath();
+        ctx.moveTo(tl.x, tl.y + blockH * 0.72);
+        ctx.lineTo(br.x, tl.y + blockH * 0.72);
+        ctx.lineTo(brB.x, backBottomY);
+        ctx.lineTo(tlB.x, backBottomY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Viga de aço blindada + faixas de alerta amarelo/preto + rebites
+        drawSteelPlate(tl.x, tl.y, fullW, blockH * 0.72, '#ff3b30');
+        drawHazardStripes(tl.x + 6, tl.y + blockH * 0.52, fullW - 12, blockH * 0.17);
+        drawRivets(tl.x, tl.y, fullW, blockH * 0.5, 5, 2);
+
+        // 6 estacas 3D de aço afiadas descendo do teto
+        drawSpikeRowHorizontal(tl.x + fullW * 0.02, tl.y + blockH * 0.72, fullW * 0.96, blockH * 1.28, 6, true);
+      } else if (wall.kind === 'laser') {
+        // Projetores metálicos laterais 3D com lentes incandescentes
+        const emW = fullW * 0.095;
+        drawSteelPlate(tl.x, tl.y, emW, blockH * 1.95, wall.phase.crack);
+        drawSteelPlate(br.x - emW, tl.y, emW, blockH * 1.95, wall.phase.crack);
+        drawRivets(tl.x, tl.y, emW, blockH * 1.95, 1, 4);
+        drawRivets(br.x - emW, tl.y, emW, blockH * 1.95, 1, 4);
+        for (let r = 0; r < 3; r++) {
+          const ly = tl.y + (r + 0.42) * (blockH * 0.6);
+          const lh = Math.max(6, blockH * 0.17);
+          drawLaserBeam(tl.x + emW * 0.85, ly, fullW - emW * 1.7, lh, wall.phase.crack);
+          // Lentes emissoras
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(tl.x + emW * 0.9, ly + lh * 0.5, lh * 0.9, 0, Math.PI * 2);
+          ctx.arc(br.x - emW * 0.9, ly + lh * 0.5, lh * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const backBottomY = tlB.y + (brB.y - tlB.y) * 0.68;
+        ctx.fillStyle = '#241008';
+        ctx.beginPath();
+        ctx.moveTo(tl.x, tl.y + blockH * 2);
+        ctx.lineTo(br.x, tl.y + blockH * 2);
+        ctx.lineTo(brB.x, backBottomY);
+        ctx.lineTo(tlB.x, backBottomY);
+        ctx.closePath();
+        ctx.fill();
+
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 2; c++) {
+            ctx.drawImage(faceImg, tl.x + c * bw, tl.y + r * blockH, bw + 0.5, blockH + 0.5);
+          }
+        }
+      }
+      if (isNext && wall.phase.showArrows) {
+        const hy = tl.y + blockH * 2;
+        const hh = fullH - blockH * 2;
+        drawHoleHighlight(tl.x + 2, hy, fullW - 4, hh - 2, z);
+      }
+    } else {
+      const blockXNorm = wall.slides ? wall.slideX : (wall.hole === 'left' ? 1 : 0);
+      const bx = tl.x + blockXNorm * colW;
+      const bxBack = tlB.x + blockXNorm * ((brB.x - tlB.x) / 2);
+      const bwBack = (brB.x - tlB.x) / 2;
+
+      // Extrusão 3D lateral para todos os obstáculos de coluna
+      ctx.fillStyle = wall.kind === 'totem' ? '#261108' : '#181c22';
+      if (blockXNorm > 0.45) {
+        ctx.beginPath();
+        ctx.moveTo(bx, tl.y);
+        ctx.lineTo(bxBack, tlB.y);
+        ctx.lineTo(bxBack, brB.y);
+        ctx.lineTo(bx, br.y);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(bx + colW, tl.y);
+        ctx.lineTo(bxBack + bwBack, tlB.y);
+        ctx.lineTo(bxBack + bwBack, brB.y);
+        ctx.lineTo(bx + colW, br.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      if (wall.kind === 'spikes_side' || wall.kind === 'saw_slide') {
+        const pointRight = blockXNorm <= 0.5;
+        const plateW = colW * 0.66;
+        const plateX = pointRight ? bx : bx + colW - plateW;
+        const spikeW = colW * 0.34;
+        const spikeX = pointRight ? plateX + plateW : bx;
+
+        // Placa blindada 3D com faixas de alerta e rebites
+        drawSteelPlate(plateX, tl.y, plateW, fullH, wall.phase.crack);
+        drawHazardStripes(plateX + 5, tl.y + 8, plateW - 10, fullH * 0.06);
+        drawHazardStripes(plateX + 5, br.y - fullH * 0.06 - 8, plateW - 10, fullH * 0.06);
+        drawRivets(plateX, tl.y + fullH * 0.08, plateW, fullH * 0.84, 2, 5);
+
+        // Espinhos 3D metálicos apontando para o lado livre
+        drawSpikeColVertical(spikeX, tl.y + 4, spikeW, fullH - 8, 7, pointRight);
+
+        // Serra circular realista girando com faíscas
+        if (wall.kind === 'saw_slide') {
+          const scx = plateX + plateW * 0.5;
+          const scy = tl.y + fullH * 0.5;
+          const sr = Math.min(colW, fullH) * 0.38;
+
+          ctx.save();
+          ctx.translate(scx, scy);
+          // Sombra atrás da serra
+          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          ctx.beginPath();
+          ctx.arc(4, 6, sr * 1.02, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(elapsedTime * 10);
+          // Dentes de serra circular assimétricos reais
+          const teeth = 16;
+          const sg = ctx.createRadialGradient(-sr * 0.25, -sr * 0.25, sr * 0.1, 0, 0, sr);
+          sg.addColorStop(0, '#ffffff');
+          sg.addColorStop(0.45, '#b8c4d1');
+          sg.addColorStop(0.85, '#5b6573');
+          sg.addColorStop(1, '#262b33');
+          ctx.fillStyle = sg;
+          ctx.strokeStyle = '#14171c';
+          ctx.lineWidth = Math.max(1.2, 2.5 - z * 0.08);
+          ctx.beginPath();
+          for (let k = 0; k < teeth; k++) {
+            const a0 = (k / teeth) * Math.PI * 2;
+            const a1 = a0 + (Math.PI * 2) / teeth * 0.45;
+            const a2 = a0 + (Math.PI * 2) / teeth * 0.9;
+            if (k === 0) ctx.moveTo(Math.cos(a0) * sr * 0.78, Math.sin(a0) * sr * 0.78);
+            else ctx.lineTo(Math.cos(a0) * sr * 0.78, Math.sin(a0) * sr * 0.78);
+            ctx.lineTo(Math.cos(a1) * sr * 1.06, Math.sin(a1) * sr * 1.06);
+            ctx.lineTo(Math.cos(a2) * sr * 0.78, Math.sin(a2) * sr * 0.78);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Ranhuras metálicas radiais no disco
+          ctx.strokeStyle = 'rgba(20,25,30,0.45)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, sr * 0.56, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Cubo central metálico vermelho + parafusos
+          ctx.fillStyle = '#c81e1e';
+          ctx.beginPath();
+          ctx.arc(0, 0, sr * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#20242b';
+          ctx.beginPath();
+          ctx.arc(0, 0, sr * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Faíscas saindo da borda da serra enquanto gira
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let sp = 0; sp < 4; sp++) {
+            const sa = elapsedTime * 14 + sp * 1.6;
+            const sx = scx + Math.cos(sa) * sr * (0.95 + Math.random() * 0.25);
+            const sy = scy + Math.sin(sa) * sr * (0.95 + Math.random() * 0.25);
+            ctx.fillStyle = sp % 2 === 0 ? '#fff6a8' : '#ff8c1a';
+            ctx.beginPath();
+            ctx.arc(sx, sy, Math.max(1.5, 4 - z * 0.15), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      } else if (wall.kind === 'laser') {
+        // Barras metálicas no teto e chão + 3 feixes de laser verticais energizados
+        const capH = fullH * 0.085;
+        drawSteelPlate(bx, tl.y, colW, capH, wall.phase.crack);
+        drawSteelPlate(bx, br.y - capH, colW, capH, wall.phase.crack);
+        for (let c = 0; c < 3; c++) {
+          const lw = Math.max(6, colW * 0.15);
+          const lx = bx + (c + 0.35) * (colW / 3);
+          drawLaserBeam(lx, tl.y + capH * 0.85, lw, fullH - capH * 1.7, wall.phase.crack);
+        }
+      } else {
+        for (let r = 0; r < 3; r++) {
+          ctx.drawImage(faceImg, bx, tl.y + r * rowH3, colW + 0.5, rowH3 + 0.5);
+        }
+      }
+
+      if (isNext && wall.phase.showArrows) {
+        const hx = wall.hole === 'left' ? tl.x + 2 : tl.x + colW + 2;
+        drawHoleHighlight(hx, tl.y + 2, colW - 4, fullH - 4, z);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawHoleHighlight(x, y, w, h, z) {
+    ctx.save();
+    ctx.strokeStyle = '#9dffb8';
+    ctx.shadowColor = '#3dff75';
+    ctx.shadowBlur = Math.max(4, 14 - z * 0.8);
+    ctx.lineWidth = Math.max(2, Math.min(6, 22 / z));
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  // Linhas de velocidade radiais (speed lines) nas bordas
+  function drawSpeedLines(intensity) {
+    if (intensity <= 0.05) return;
+    const cx = viewW * 0.5;
+    const cy = viewH * 0.455;
+    const maxR = Math.hypot(cx, cy);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,245,220,${0.26 * intensity})`;
+    ctx.lineCap = 'round';
+    const count = 20;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + Math.sin(elapsedTime * 15 + i) * 0.08;
+      const inner = maxR * (0.48 + ((i * 31 + elapsedTime * 160) % 25) / 100);
+      const outer = maxR * 1.05;
+      ctx.lineWidth = 1.5 + (i % 3) * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+      ctx.lineTo(cx + Math.cos(ang) * outer, cy + Math.sin(ang) * outer);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Texto estilizado com contorno grosso (igual ao vídeo)
+  function drawOutlinedText(text, x, y, fontSize, fill, stroke = '#170a04', strokeW = 7) {
+    ctx.save();
+    ctx.font = `900 ${fontSize}px 'Arial Black', 'Impact', system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = strokeW;
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = fill;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  // Seta amarela grossa igual ao vídeo
+  function drawYellowArrow(x, y, dir, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (dir === 'left') ctx.rotate(Math.PI);
+    else if (dir === 'duck') ctx.rotate(Math.PI / 2);
+    else if (dir === 'jump') ctx.rotate(-Math.PI / 2);
+
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.65, -size * 0.28);
+    ctx.lineTo(size * 0.08, -size * 0.28);
+    ctx.lineTo(size * 0.08, -size * 0.62);
+    ctx.lineTo(size * 0.72, 0);
+    ctx.lineTo(size * 0.08, size * 0.62);
+    ctx.lineTo(size * 0.08, size * 0.28);
+    ctx.lineTo(-size * 0.65, size * 0.28);
+    ctx.closePath();
+
+    ctx.fillStyle = '#ffe03b';
+    ctx.strokeStyle = '#180c04';
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // HUD no Canvas (banner de fase, setas/direção, barra "PAREDE X DE 50")
+  function drawHUD(nextWall, activePhase) {
+    const cx = viewW * 0.5;
+    const isSmall = viewW < 420;
+
+    // Banner de topo (início de cada fase ou nos primeiros segundos)
+    if (bannerTimer > 0 && state === 'playing') {
+      const pop = Math.min(1, bannerTimer * 3);
+      ctx.save();
+      ctx.globalAlpha = pop;
+      const topY = viewH * 0.14;
+      drawOutlinedText(
+        activeBannerPhase.bannerTop,
+        cx,
+        topY,
+        isSmall ? 24 : 32,
+        '#ffffff',
+        '#140804',
+        isSmall ? 6 : 8
+      );
+      drawOutlinedText(
+        activeBannerPhase.bannerMain,
+        cx,
+        topY + (isSmall ? 34 : 44),
+        isSmall ? 30 : 40,
+        activeBannerPhase.bannerColor,
+        '#140804',
+        isSmall ? 7 : 9
+      );
+      ctx.restore();
+    }
+
+    // Seta e texto de comando ("ESQUERDA" / "DIREITA" / "ABAIXA!" / "ESPERA...")
+    const cmdY = viewH * 0.545;
+    if (state === 'playing' && nextWall && nextWall.phase.showArrows && nextWall.z < 10) {
+      const label =
+        nextWall.hole === 'left' ? 'ESQUERDA' :
+        nextWall.hole === 'right' ? 'DIREITA' :
+        nextWall.hole === 'jump' ? 'PULA!' : 'ABAIXA!';
+      const pulse = 1 + Math.sin(elapsedTime * 14) * 0.06;
+      ctx.save();
+      ctx.translate(cx, cmdY);
+      ctx.scale(pulse, pulse);
+      drawOutlinedText(
+        label,
+        0,
+        0,
+        isSmall ? 32 : 42,
+        '#ffe64d',
+        '#180a04',
+        9
+      );
+      ctx.restore();
+
+      const arrowSize = isSmall ? 36 : 44;
+      if (nextWall.hole === 'left') {
+        drawYellowArrow(cx - Math.min(viewW * 0.34, 150), viewH * 0.56, 'left', arrowSize);
+      } else if (nextWall.hole === 'right') {
+        drawYellowArrow(cx + Math.min(viewW * 0.34, 150), viewH * 0.56, 'right', arrowSize);
+      } else if (nextWall.hole === 'jump') {
+        drawYellowArrow(cx, cmdY - (isSmall ? 50 : 62), 'jump', arrowSize * 0.92);
+      } else {
+        drawYellowArrow(cx, cmdY - (isSmall ? 50 : 62), 'duck', arrowSize * 0.92);
+      }
+    }
+
+    // Contador e Barra de Progresso contam APENAS paredes atravessadas sem bater (`dodged`)
+    if (state === 'playing' || state === 'paused') {
+      const displayNum = dodged;
+      const barY = viewH * 0.618;
+      ctx.save();
+      const fSize = isSmall ? 20 : 24;
+      ctx.font = `900 ${fSize}px 'Arial Black', 'Impact', system-ui, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      const p1 = 'PAREDE ';
+      const p2 = `${displayNum}`;
+      const isCap50 = (currentDiff === 'very_easy' && !veryEasyInfinite) || displayNum < 50;
+      const p3 = isCap50 && displayNum < 50 ? ' / 50' : (currentDiff === 'very_easy' && !veryEasyInfinite ? ' / 50' : ' · ∞');
+      const w1 = ctx.measureText(p1).width;
+      const w2 = ctx.measureText(p2).width;
+      const w3 = ctx.measureText(p3).width;
+      let tx = cx - (w1 + w2 + w3) * 0.5;
+      const ty = barY - 22;
+      ctx.textAlign = 'left';
+      const parts = [[p1, '#ffffff'], [p2, '#ffe44d'], [p3, displayNum < 50 || (currentDiff === 'very_easy' && !veryEasyInfinite) ? '#ffffff' : '#48d1ff']];
+      for (const [txt, col] of parts) {
+        ctx.strokeStyle = '#140804';
+        ctx.lineWidth = 6;
+        ctx.strokeText(txt, tx, ty);
+        ctx.fillStyle = col;
+        ctx.fillText(txt, tx, ty);
+        tx += ctx.measureText(txt).width;
+      }
+      ctx.restore();
+
+      const barW = Math.min(viewW * 0.68, 290);
+      const barH = 14;
+      const bx = cx - barW * 0.5;
+      const pct = (currentDiff === 'very_easy' && !veryEasyInfinite) || displayNum <= 50
+        ? Math.min(1, displayNum / 50)
+        : Math.min(1, ((displayNum - 50) % 15) / 15);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 8, 6, 0.85)';
+      roundRect(bx - 3, barY - 3, barW + 6, barH + 6, 99);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const fg = ctx.createLinearGradient(bx, 0, bx + barW, 0);
+      fg.addColorStop(0, activePhase.barStart);
+      fg.addColorStop(1, activePhase.barEnd);
+      ctx.fillStyle = fg;
+      roundRect(bx, barY, Math.max(8, barW * pct), barH, 99);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  // Loop de atualização
+  function update(dt) {
+    elapsedTime += dt;
+
+    if (state === 'menu') {
+      worldScroll += dt * 1.4;
+      camX = Math.sin(elapsedTime * 0.65) * 0.08;
+      camY = Math.cos(elapsedTime * 0.9) * 0.04;
+      camTilt = Math.sin(elapsedTime * 0.65) * 0.02;
+      return;
+    }
+
+    if (state === 'paused') return;
+
+    if (state === 'victory') {
+      victoryTimer += dt;
+      worldScroll += dt * 2.2;
+      camX += (0 - camX) * Math.min(1, dt * 6);
+      camY += (0 - camY) * Math.min(1, dt * 6);
+      camTilt += (0 - camTilt) * Math.min(1, dt * 6);
+      for (const c of confetti) {
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.rot += c.vr * dt;
+        if (c.y > viewH + 30) {
+          c.y = -20;
+          c.x = Math.random() * viewW;
+        }
+      }
+      return;
+    }
+
+    // Playing
+    if (poseReleaseTimer > 0) {
+      poseReleaseTimer -= dt;
+      if (poseReleaseTimer <= 0 && poseLockedForWall === -1 && !heldInputs.left && !heldInputs.right && !heldInputs.duck && !heldInputs.jump && !gyroEnabled) {
+        playerPose = 'center';
+        updatePadHighlight();
+      }
+    }
+
+    const nextWall = walls[currentWallIndex];
+    const activePhase = nextWall ? nextWall.phase : PHASES[PHASES.length - 1];
+
+    // Transição suave de velocidade entre fases + multiplicador da dificuldade escolhida
+    currentSpeed += (activePhase.speed * speedMultiplier - currentSpeed) * Math.min(1, dt * 3.2);
+
+    // Batida rítmica sincronizada à fase
+    const beatDur = 60 / activePhase.bpm;
+    beatAccum += dt;
+    if (beatAccum >= beatDur) {
+      beatAccum -= beatDur;
+      playBeat(activePhase);
+    }
+
+    worldScroll += currentSpeed * dt;
+    if (bannerTimer > 0) bannerTimer -= dt;
+
+    // Física real do pulo (sobe rápido, desacelera no topo e cai de volta ao chão com gravidade!)
+    if (isJumping) {
+      jumpVy += 12.8 * dt; // gravidade
+      jumpY += jumpVy * dt;
+      if (jumpY >= 0) {
+        jumpY = 0;
+        jumpVy = 0;
+        isJumping = false;
+        landingBump = 0.14; // leve tranco ao tocar o chão
+        if (playerPose === 'jump') {
+          playerPose = 'center';
+          updatePadHighlight();
+        }
+      }
+    }
+    if (landingBump > 0) {
+      landingBump = Math.max(0, landingBump - dt * 1.1);
+    }
+
+    // Suavização da câmera conforme a pose do jogador + arco real do pulo
+    const targetX = playerPose === 'left' ? -0.52 : playerPose === 'right' ? 0.52 : 0;
+    const targetY = playerPose === 'duck' ? 0.58 : 0;
+    const targetTilt = playerPose === 'left' ? -0.075 : playerPose === 'right' ? 0.075 : 0;
+
+    const smooth = Math.min(1, dt * 18);
+    camX += (targetX - camX) * smooth;
+    if (isJumping) {
+      camY = jumpY;
+    } else {
+      camY += (targetY + landingBump - camY) * smooth;
+    }
+    camTilt += (targetTilt - camTilt) * smooth;
+
+    // Mover TODAS as paredes visíveis continuamente em direção à câmera
+    lastWallZ -= currentSpeed * dt;
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      if (w.z > -1.0) {
+        w.z -= currentSpeed * dt;
+      }
+
+      // Obstáculos deslizantes continuam se movendo O TEMPO TODO até passar pela câmera (nunca param!)
+      if (w.slides) {
+        const spd = w.slideSpeed || (w.phase.id === 4 ? 3.8 : 3.3);
+        w.slideX = Math.sin(elapsedTime * spd + w.slidePhase) * 0.5 + 0.5;
+        w.hole = w.slideX >= 0.5 ? 'left' : 'right';
+        w.locked = true;
+      }
+
+      // Colisão / passagem apenas uma vez por parede
+      if (!w.resolved && i === currentWallIndex && w.z <= 0.82) {
+        w.resolved = true;
+        let ok;
+        if (w.hole === 'duck') {
+          ok = playerPose === 'duck';
+        } else if (w.hole === 'jump') {
+          ok = isJumping && jumpY < -0.14;
+        } else if (w.slides) {
+          const blockOnRight = w.slideX >= 0.5;
+          ok = (blockOnRight && playerPose === 'left') || (!blockOnRight && playerPose === 'right');
+        } else {
+          ok = playerPose === w.hole;
+        }
+        if (ok) {
+          dodged++;
+          dodgedCountEl.textContent = String(dodged);
+          playPassSfx();
+          flashColor = '#3dff75';
+          flashAlpha = 0.14;
+          spawnImpact('#a8ffbe', 14);
+        } else {
+          hits++;
+          if (currentDiff !== 'very_easy') {
+            lives = Math.max(0, lives - 1);
+          }
+          renderHearts();
+          playHitSfx();
+          if (vibeEnabled && navigator.vibrate) {
+            try { navigator.vibrate(110); } catch (e) {}
+          }
+          shakeTime = 0.34;
+          shakeMag = 16;
+          flashColor = '#ff2222';
+          flashAlpha = 0.48;
+          spawnImpact(activePhase.crack, 28);
+          if (currentDiff !== 'very_easy' && lives <= 0) {
+            finishGame(false);
+            return;
+          }
+        }
+
+        if (poseLockedForWall === currentWallIndex) {
+          poseLockedForWall = -1;
+          if (!heldInputs.left && !heldInputs.right && !heldInputs.duck && !heldInputs.jump && !gyroEnabled) {
+            playerPose = 'center';
+            poseReleaseTimer = 0;
+            updatePadHighlight();
+          }
+        }
+        currentWallIndex++;
+        if (currentDiff === 'very_easy' && !veryEasyInfinite && dodged >= 50) {
+          finishGame(true);
+          return;
+        }
+        if (ok) {
+          saveProgress();
+        }
+        // Gera continuamente novas paredes para corrida infinita!
+        while (walls.length - currentWallIndex < 16) {
+          appendNextWall();
+        }
+        // Limpa paredes antigas que já ficaram bem atrás da câmera
+        const upcomingPhase = walls[currentWallIndex].phase;
+        if (upcomingPhase.bannerTop !== activeBannerPhase.bannerTop) {
+          activeBannerPhase = upcomingPhase;
+          bannerTimer = 2.6;
+          playPhaseSfx();
+        }
+      }
+    }
+
+    // Atualizar partículas 3D (avançam em direção à câmera e sobem organicamente)
+    for (const sp of sparks) {
+      sp.z -= currentSpeed * dt * (sp.kind === 'dust' ? 0.55 : 0.85);
+      sp.y -= sp.vy * dt * (sp.kind === 'lava' ? 0.85 : 0.32);
+      sp.x += Math.sin(elapsedTime * 2.8 + sp.phase) * sp.vx * dt;
+      if (sp.z < 0.45) {
+        sp.z = 16 + Math.random() * 4;
+      }
+      if (sp.y < -1.35) {
+        sp.y = sp.kind === 'lava' ? 1.32 : 1.25;
+        if (sp.kind === 'lava') {
+          const side = Math.random() < 0.5 ? -1 : 1;
+          sp.x = side * (0.84 + Math.random() * 0.2);
+        } else {
+          sp.x = (Math.random() * 2 - 1) * 1.1;
+        }
+      }
+    }
+
+    // Atualizar partículas de impacto
+    for (let i = impactParticles.length - 1; i >= 0; i--) {
+      const p = impactParticles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 420 * dt;
+      p.life -= dt;
+      if (p.life <= 0) impactParticles.splice(i, 1);
+    }
+
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
+  }
+
+  function render() {
+    const proj = getProj();
+    const nextWall = walls[currentWallIndex];
+    const activePhase = state === 'victory'
+      ? PHASES[3]
+      : (nextWall ? nextWall.phase : PHASES[0]);
+
+    ctx.save();
+    // Tremor de câmera ao bater + inclinação lateral ao desviar
+    const sx = shakeTime > 0 ? (Math.random() - 0.5) * shakeMag * (shakeTime / 0.28) : 0;
+    const sy = shakeTime > 0 ? (Math.random() - 0.5) * shakeMag * (shakeTime / 0.28) : 0;
+    ctx.translate(viewW * 0.5 + sx, viewH * 0.5 + sy);
+    ctx.rotate(camTilt);
+    ctx.translate(-viewW * 0.5, -viewH * 0.5);
+
+    drawCorridor(proj, activePhase);
+
+    // Desenhar paredes do fundo para frente (incluindo a que acabou de passar)
+    if (state === 'playing' || state === 'paused') {
+      const drawStart = Math.max(0, currentWallIndex - 1);
+      const drawEnd = Math.min(walls.length - 1, currentWallIndex + 6);
+      for (let i = drawEnd; i >= drawStart; i--) {
+        drawWall(walls[i], i === currentWallIndex, proj);
+      }
+    } else if (state === 'menu') {
+      // Paredes de demonstração no fundo da tela inicial
+      const demo = { num: 1, phase: PHASES[0], hole: 'left', z: 5.5, slides: false, locked: true, alpha: 1 };
+      const demo2 = { num: 2, phase: PHASES[0], hole: 'right', z: 10.2, slides: false, locked: true, alpha: 0.9 };
+      drawWall(demo2, false, proj);
+      drawWall(demo, true, proj);
+    }
+
+    ctx.restore();
+
+    // Speed lines nas fases rápidas
+    if (state === 'playing') {
+      const speedNorm = activePhase.id === 1 ? 0.22 : activePhase.id === 2 ? 0.72 : activePhase.id === 3 ? 0.58 : 1.0;
+      drawSpeedLines(speedNorm);
+    }
+
+    // Partículas de impacto
+    for (const p of impactParticles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+      ctx.restore();
+    }
+
+    // Confete da vitória
+    if (state === 'victory') {
+      for (const c of confetti) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+        ctx.restore();
+      }
+    }
+
+    // Flash de tela (verde no desvio / vermelho no impacto)
+    if (flashAlpha > 0) {
+      ctx.save();
+      ctx.fillStyle = flashColor;
+      ctx.globalAlpha = flashAlpha;
+      ctx.fillRect(0, 0, viewW, viewH);
+      ctx.restore();
+    }
+
+    // Vinheta sutil nas bordas para destacar o corredor em Full HD
+    const vig = ctx.createRadialGradient(
+      viewW * 0.5, viewH * 0.45, Math.min(viewW, viewH) * 0.28,
+      viewW * 0.5, viewH * 0.48, Math.max(viewW, viewH) * 0.78
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(8,3,2,0.42)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    drawHUD(nextWall, activePhase);
+  }
+
+  let lastTs = 0;
+  let rafId = null;
+  function loop(ts) {
+    rafId = requestAnimationFrame(loop);
+    if (!lastTs) lastTs = ts;
+    let dt = (ts - lastTs) / 1000;
+    if (!Number.isFinite(dt) || dt < 0) dt = 0.016;
+    dt = Math.min(0.05, dt);
+    lastTs = ts;
+    try {
+      update(dt);
+      render();
+    } catch (err) {
+      // Mantém o loop vivo mesmo se um frame falhar em WebView
+    }
+  }
+
+  // Eventos de teclado
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      heldInputs.left = true;
+      setPose('left', false);
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      heldInputs.right = true;
+      setPose('right', false);
+    } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+      heldInputs.jump = true;
+      setPose('jump', false);
+    } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+      heldInputs.duck = true;
+      setPose('duck', false);
+    } else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+      togglePause();
+    } else if (e.key === 'Enter' && (state === 'menu' || state === 'victory')) {
+      startGame();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') heldInputs.left = false;
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') heldInputs.right = false;
+    else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') heldInputs.jump = false;
+    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') heldInputs.duck = false;
+    syncHeldPose();
+  });
+
+  // Botões táteis Android — toque simples garante o desvio até atravessar a parede
+  function bindPad(id, pose) {
+    const el = document.getElementById(id);
+    const trigger = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      heldInputs[pose] = true;
+      setPose(pose, true);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      heldInputs[pose] = false;
+    };
+    el.addEventListener('pointerdown', trigger, { passive: false });
+    el.addEventListener('pointerup', release, { passive: false });
+    el.addEventListener('pointercancel', release, { passive: false });
+    el.addEventListener('touchstart', trigger, { passive: false });
+    el.addEventListener('touchend', release, { passive: false });
+  }
+  bindPad('btnJump', 'jump');
+  bindPad('btnLeft', 'left');
+  bindPad('btnDuck', 'duck');
+  bindPad('btnRight', 'right');
+
+  // Deslize (swipe) e toque direto na tela inteira (sem faixa morta)
+  let touchStartX = 0, touchStartY = 0, touching = false, swiped = false;
+  function handleStageDown(clientX, clientY) {
+    if (state !== 'playing') return;
+    touching = true;
+    swiped = false;
+    touchStartX = clientX;
+    touchStartY = clientY;
+  }
+  function handleStageMove(clientX, clientY) {
+    if (!touching || swiped || state !== 'playing') return;
+    const dx = clientX - touchStartX;
+    const dy = clientY - touchStartY;
+    if (Math.abs(dx) > 18 || Math.abs(dy) > 18) {
+      if (Math.abs(dy) > Math.abs(dx)) {
+        setPose(dy < 0 ? 'jump' : 'duck', true);
+      } else if (dx < 0) {
+        setPose('left', true);
+      } else {
+        setPose('right', true);
+      }
+      swiped = true;
+    }
+  }
+  function handleStageUp(clientX, clientY) {
+    if (touching && !swiped && state === 'playing') {
+      const rect = canvas.getBoundingClientRect();
+      const relX = (clientX - rect.left) / Math.max(1, rect.width);
+      const relY = (clientY - rect.top) / Math.max(1, rect.height);
+      if (relY > 0.52 && relX >= 0.30 && relX <= 0.70) setPose('duck', true);
+      else if (relX < 0.5) setPose('left', true);
+      else setPose('right', true);
+    }
+    touching = false;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    handleStageDown(e.clientX, e.clientY);
+  }, { passive: false });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!touching) return;
+    e.preventDefault();
+    handleStageMove(e.clientX, e.clientY);
+  }, { passive: false });
+  canvas.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    handleStageUp(e.clientX, e.clientY);
+  }, { passive: false });
+  canvas.addEventListener('pointercancel', () => { touching = false; });
+
+  canvas.addEventListener('touchstart', (e) => {
+    if (!e.touches.length) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    handleStageDown(t.clientX, t.clientY);
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    if (!e.touches.length) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    handleStageMove(t.clientX, t.clientY);
+  }, { passive: false });
+  canvas.addEventListener('touchend', (e) => {
+    if (!e.changedTouches.length) return;
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    handleStageUp(t.clientX, t.clientY);
+  }, { passive: false });
+
+  // Giroscópio opcional (Android / iOS) para inclinar o celular como se desviasse com a cabeça
+  function handleOrientation(e) {
+    if (!gyroEnabled || state !== 'playing') return;
+    if (e.gamma === null || e.beta === null) return;
+    if (gyroBaselineGamma === null) gyroBaselineGamma = e.gamma;
+    if (gyroBaselineBeta === null) gyroBaselineBeta = e.beta;
+
+    const dg = e.gamma - gyroBaselineGamma;
+    const db = e.beta - gyroBaselineBeta;
+
+    if (db > 16) setPose('duck', false);
+    else if (dg < -12) setPose('left', false);
+    else if (dg > 12) setPose('right', false);
+    else {
+      playerPose = 'center';
+      updatePadHighlight();
+    }
+  }
+
+  gyroBtn.addEventListener('click', () => {
+    if (gyroEnabled) {
+      gyroEnabled = false;
+      gyroBaselineGamma = null;
+      gyroBaselineBeta = null;
+      gyroBtn.classList.remove('active');
+      window.removeEventListener('deviceorientation', handleOrientation);
+      showToast('Inclinação desativada');
+      return;
+    }
+
+    const enable = () => {
+      gyroEnabled = true;
+      gyroBaselineGamma = null;
+      gyroBaselineBeta = null;
+      gyroBtn.classList.add('active');
+      window.addEventListener('deviceorientation', handleOrientation);
+      showToast('Incline o celular para desviar!');
+    };
+
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission()
+        .then((res) => {
+          if (res === 'granted') enable();
+          else showToast('Permissão de sensor negada');
+        })
+        .catch(() => showToast('Sensor indisponível neste dispositivo'));
+    } else if (typeof DeviceOrientationEvent !== 'undefined') {
+      enable();
+    } else {
+      showToast('Sensor não suportado aqui');
+    }
+  });
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    const osb = document.getElementById('optSoundBtn');
+    if (osb) {
+      osb.textContent = muted ? 'DESLIGADO' : 'LIGADO';
+      osb.classList.toggle('on', !muted);
+    }
+    if (!muted) ensureAudio();
+  });
+
+  pauseBtn.addEventListener('click', togglePause);
+  const mainMenuBox = document.getElementById('mainMenuBox');
+  const stagesPanel = document.getElementById('stagesPanel');
+  const obsPanel = document.getElementById('obsPanel');
+  const optsPanel = document.getElementById('optsPanel');
+  const menuBestWallEl = document.getElementById('menuBestWall');
+
+  function showMenuSubpanel(panel) {
+    mainMenuBox.style.display = panel === 'main' ? 'flex' : 'none';
+    stagesPanel.style.display = panel === 'stages' ? 'flex' : 'none';
+    obsPanel.style.display = panel === 'obs' ? 'flex' : 'none';
+    optsPanel.style.display = panel === 'opts' ? 'flex' : 'none';
+  }
+
+  const continueBtn = document.getElementById('continueBtn');
+  function refreshContinueBtn() {
+    if (!continueBtn) return;
+    const saved = loadProgress();
+    if (saved && (saved.dodged > 0 || saved.wallNum > 1)) {
+      continueBtn.style.display = 'inline-block';
+      continueBtn.textContent = `▶ CONTINUAR (${saved.dodged || 0} 🧱)`;
+    } else {
+      continueBtn.style.display = 'none';
+    }
+  }
+
+  function applySettingsToUI() {
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    if (optSoundBtn) {
+      optSoundBtn.textContent = muted ? 'DESLIGADO' : 'LIGADO';
+      optSoundBtn.classList.toggle('on', !muted);
+    }
+    if (optVibeBtn) {
+      optVibeBtn.textContent = vibeEnabled ? 'LIGADO' : 'DESLIGADO';
+      optVibeBtn.classList.toggle('on', vibeEnabled);
+    }
+    if (optButtonsBtn) {
+      optButtonsBtn.textContent = showTouchButtons ? 'LIGADO' : 'DESLIGADO';
+      optButtonsBtn.classList.toggle('on', showTouchButtons);
+    }
+    if (optVeryEasyInfBtn) {
+      optVeryEasyInfBtn.textContent = veryEasyInfinite ? 'LIGADO' : 'DESLIGADO';
+      optVeryEasyInfBtn.classList.toggle('on', veryEasyInfinite);
+    }
+    document.querySelectorAll('.diff-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.diff === currentDiff);
+    });
+    if (menuLivesPill) {
+      menuLivesPill.textContent = currentDiff === 'very_easy'
+        ? (veryEasyInfinite ? '♾️ SEM VIDAS · INFINITO' : '♾️ SEM VIDAS · 50 PAREDES')
+        : '❤️❤️❤️❤️ 4 VIDAS';
+    }
+  }
+
+  function openMainMenu() {
+    state = 'menu';
+    if (menuBestWallEl) menuBestWallEl.textContent = String(bestWall);
+    refreshContinueBtn();
+    startOverlay.classList.remove('hidden');
+    pauseOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    touchBar.classList.add('hidden');
+    topStats.style.display = 'none';
+    pauseBtn.style.display = 'none';
+    showMenuSubpanel('main');
+  }
+
+  // Seletor de dificuldade (atualiza velocidade e badge de vidas)
+  const menuLivesPill = document.querySelector('.menu-pill.lives');
+  document.querySelectorAll('.diff-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentDiff = btn.dataset.diff;
+      speedMultiplier = currentDiff === 'very_easy' ? 0.72
+        : currentDiff === 'easy' ? 0.85
+        : currentDiff === 'insane' ? 1.28
+        : 1.0;
+      if (menuLivesPill) {
+        menuLivesPill.textContent = currentDiff === 'very_easy'
+          ? (veryEasyInfinite ? '♾️ SEM VIDAS · INFINITO' : '♾️ SEM VIDAS · 50 PAREDES')
+          : '❤️❤️❤️❤️ 4 VIDAS';
+      }
+      saveSettings();
+    });
+  });
+
+  // Navegação dos painéis
+  document.getElementById('openStagesBtn').addEventListener('click', () => showMenuSubpanel('stages'));
+  document.getElementById('openObsBtn').addEventListener('click', () => showMenuSubpanel('obs'));
+  document.getElementById('openOptsBtn').addEventListener('click', () => showMenuSubpanel('opts'));
+  document.getElementById('closeStagesBtn').addEventListener('click', () => showMenuSubpanel('main'));
+  document.getElementById('closeObsBtn').addEventListener('click', () => showMenuSubpanel('main'));
+  document.getElementById('closeOptsBtn').addEventListener('click', () => showMenuSubpanel('main'));
+
+  // Botões de escolha direta de fase
+  document.querySelectorAll('.stage-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const wNum = parseInt(btn.dataset.startWall, 10) || 1;
+      startGame(wNum);
+    });
+  });
+
+  // Toggles de Opções
+  const optSoundBtn = document.getElementById('optSoundBtn');
+  const optVibeBtn = document.getElementById('optVibeBtn');
+  const optButtonsBtn = document.getElementById('optButtonsBtn');
+  const optVeryEasyInfBtn = document.getElementById('optVeryEasyInfBtn');
+  optSoundBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    optSoundBtn.textContent = muted ? 'DESLIGADO' : 'LIGADO';
+    optSoundBtn.classList.toggle('on', !muted);
+    if (!muted) ensureAudio();
+    saveSettings();
+  });
+  optVibeBtn.addEventListener('click', () => {
+    vibeEnabled = !vibeEnabled;
+    optVibeBtn.textContent = vibeEnabled ? 'LIGADO' : 'DESLIGADO';
+    optVibeBtn.classList.toggle('on', vibeEnabled);
+    saveSettings();
+  });
+  optButtonsBtn.addEventListener('click', () => {
+    showTouchButtons = !showTouchButtons;
+    optButtonsBtn.textContent = showTouchButtons ? 'LIGADO' : 'DESLIGADO';
+    optButtonsBtn.classList.toggle('on', showTouchButtons);
+    saveSettings();
+  });
+  optVeryEasyInfBtn.addEventListener('click', () => {
+    veryEasyInfinite = !veryEasyInfinite;
+    optVeryEasyInfBtn.textContent = veryEasyInfinite ? 'LIGADO' : 'DESLIGADO';
+    optVeryEasyInfBtn.classList.toggle('on', veryEasyInfinite);
+    if (menuLivesPill && currentDiff === 'very_easy') {
+      menuLivesPill.textContent = veryEasyInfinite ? '♾️ SEM VIDAS · INFINITO' : '♾️ SEM VIDAS · 50 PAREDES';
+    }
+    saveSettings();
+  });
+
+  continueBtn.addEventListener('click', () => {
+    const saved = loadProgress();
+    if (saved) startGame(null, saved);
+    else startGame(1);
+  });
+  document.getElementById('startBtn').addEventListener('click', () => startGame(1));
+  document.getElementById('resumeBtn').addEventListener('click', togglePause);
+  document.getElementById('restartFromPauseBtn').addEventListener('click', () => startGame(startAtWall));
+  document.getElementById('playAgainBtn').addEventListener('click', () => startGame(startAtWall));
+  document.getElementById('menuFromPauseBtn').addEventListener('click', openMainMenu);
+  document.getElementById('menuFromEndBtn').addEventListener('click', openMainMenu);
+
+  // Carregar configurações e salvamento automático ao abrir
+  loadSettings();
+  applySettingsToUI();
+  if (menuBestWallEl) menuBestWallEl.textContent = String(bestWall);
+  refreshContinueBtn();
+
+  document.getElementById('shareBtn').addEventListener('click', () => {
+    const txt = `Atravessei ${dodged} paredes no Dodge The Infinite Walls (Recorde: ${bestWall})!`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast('Resultado copiado!')).catch(() => fallbackCopy(txt));
+    } else {
+      fallbackCopy(txt);
+    }
+  });
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('Resultado copiado!');
+    } catch (e) {
+      showToast('Copie: ' + text);
+    }
+    document.body.removeChild(ta);
+  }
+
+  const unlockAudio = () => { ensureAudio(); };
+  window.addEventListener('pointerdown', unlockAudio, { once: true });
+  window.addEventListener('touchstart', unlockAudio, { once: true });
+  window.addEventListener('resize', resize);
+  window.addEventListener('load', () => {
+    resize();
+    initSparks();
+    generateWalls();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  });
+
+  // Garante inicialização caso já tenha carregado
+  if (document.readyState === 'complete') {
+    resize();
+    initSparks();
+    generateWalls();
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
+```
