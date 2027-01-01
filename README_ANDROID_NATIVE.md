@@ -12,7 +12,7 @@ O protótipo ainda precisa de validação visual e de jogabilidade em dispositiv
 
 - Godot Engine 4.8-stable.
 - Renderizador Compatibility (OpenGL ES 3.0 no Android).
-- Android SDK API 36 / Build Tools 36.1.0 / NDK 29.0.14206865.
+- Android SDK API 37 / Build Tools 37.0.0 / NDK 29.0.14206865. API 36 também entra na matriz de compatibilidade.
 - JDK 17.
 - LibGDX fica fora do APK e só será usado em testes Java isolados se houver necessidade concreta.
 

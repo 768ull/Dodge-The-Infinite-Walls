@@ -65,7 +65,7 @@ Responsabilidades:
 - Manter compatibilidade com Android recente e testar mudanças de comportamento do sistema.
 - Produzir APK de instalação direta. Um AAB poderá ser gerado separadamente caso a distribuição pela Play Store seja desejada.
 
-Baseline de SDK para a primeira configuração: Android 16 / API 36 estável. A documentação da Godot 4.8 indica OpenJDK 17 como opção recomendada e lista ferramentas Android SDK, Build Tools 36.1.0, plataforma Android 36 e NDK 29.0.14206865. As versões efetivamente instaladas deverão ficar fixadas no workflow para que a compilação seja reproduzível.
+Baseline de SDK para a primeira configuração: Android 17 / API 37 estável. A documentação da Godot 4.8 indica OpenJDK 17 como opção recomendada e lista ferramentas Android SDK, Build Tools 37.0.0, plataforma Android 36 e NDK 29.0.14206865. As versões efetivamente instaladas deverão ficar fixadas no workflow para que a compilação seja reproduzível.
 
 O alvo de API será atualizado quando houver uma nova versão estável apropriada. APIs de prévia/beta serão usadas para testes de compatibilidade, não como alvo de publicação antes da estabilidade e do suporte do ecossistema.
 
@@ -147,7 +147,7 @@ A avaliação será feita por etapas, sem considerar uma compilação bem-sucedi
 
 ### E. Matriz Android
 
-- Android 16 estável / API 36 como baseline de referência.
+- Android 16 estável / API 37 como alvo principal; API 36 na matriz de compatibilidade.
 - Próxima versão pública em beta para testes de compatibilidade, sem depender de APIs experimentais.
 - Pelo menos um aparelho físico com GPU OpenGL ES 3.0.
 - Emulador para fluxos automatizados; giroscópio, vibração, latência de toque e comportamento térmico ainda exigem validação em aparelho físico.
