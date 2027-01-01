@@ -53,7 +53,8 @@ class GameDataTests(unittest.TestCase):
     def test_resume_uses_saved_progress_before_new_game_initialization(self):
         game = (ROOT / "godot" / "scripts" / "game.gd").read_text(encoding="utf-8")
         continue_block = game.split("func continue_game() -> void:", 1)[1].split("\\nfunc ", 1)[0]
-        self.assertLess(continue_block.index("saved_passed"), continue_block.index("start_game()"))
+        restore_start = continue_block.index("\\n\\tstart_game()\\n\\tnext_wall_number")
+        self.assertLess(continue_block.index("var saved_passed"), restore_start)
         self.assertIn("_get_next_unresolved_wall_number()", game)
         self.assertNotIn('"wall_num", passed_walls + 1', game)
 
