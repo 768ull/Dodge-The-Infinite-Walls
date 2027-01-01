@@ -30,6 +30,22 @@ func _initialize() -> void:
 		push_error("O HUD não foi exibido no formato multilinha esperado.")
 		quit(1)
 		return
+	var phase_label: Label = instance.get("phase_label")
+	if phase_label == null or phase_label.autowrap_mode != TextServer.AUTOWRAP_OFF:
+		push_error("O HUD ainda permite quebrar palavras em letras.")
+		quit(1)
+		return
+	var touch_down := InputEventScreenTouch.new()
+	touch_down.pressed = true
+	touch_down.position = Vector2(180.0, 600.0)
+	instance.call("_unhandled_input", touch_down)
+	var finger_drag := InputEventScreenDrag.new()
+	finger_drag.position = Vector2(225.0, 600.0)
+	instance.call("_unhandled_input", finger_drag)
+	if str(instance.get("current_action")) != "right":
+		push_error("Arrastar o dedo não controla o movimento lateral.")
+		quit(1)
+		return
 	var audio_channels: Array = instance.get("audio_players")
 	if audio_channels.size() != 8:
 		push_error("O jogo não criou os oito canais nativos de áudio.")
