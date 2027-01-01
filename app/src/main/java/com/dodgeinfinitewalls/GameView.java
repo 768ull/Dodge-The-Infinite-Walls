@@ -8,8 +8,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.SystemClock;
@@ -20,38 +18,70 @@ import android.media.ToneGenerator;
 
 import java.util.ArrayList;
 import java.util.Locale;
-import java.util.Random;
 
 final class GameView extends View {
     interface HitCallback { void hit(); }
+    interface SceneListener { void onScene(SceneFrame frame); }
+
+    static final class SceneFrame {
+        final String state;
+        final float elapsed, scroll, cameraX, cameraY;
+        final int phase;
+        final SceneWall[] walls;
+
+        SceneFrame(String state, float elapsed, float scroll, float cameraX, float cameraY,
+                   int phase, SceneWall[] walls) {
+            this.state = state;
+            this.elapsed = elapsed;
+            this.scroll = scroll;
+            this.cameraX = cameraX;
+            this.cameraY = cameraY;
+            this.phase = phase;
+            this.walls = walls;
+        }
+    }
+
+    static final class SceneWall {
+        final int number, phase;
+        final float distance, slideX;
+        final String hole, kind;
+        final boolean current, sliding;
+
+        SceneWall(Wall wall, boolean current) {
+            number = wall.number;
+            phase = wall.phase;
+            distance = wall.z;
+            slideX = wall.slideX;
+            hole = wall.hole;
+            kind = wall.kind;
+            this.current = current;
+            sliding = wall.sliding;
+        }
+    }
 
     private static final int GOLD = 0xffffe44d;
     private static final int[] PHASE_COLORS = {0xffff8c24, 0xff36c5ff, 0xffd946ef, 0xffff3b30};
     private static final String[] DIFFICULTIES = {"MUITO FÁCIL", "FÁCIL", "NORMAL", "INSANO"};
-    private static final String[] DIFF_KEYS = {"very_easy", "easy", "normal", "insane"};
     private static final float[] SPEEDS = {0.72f, 0.85f, 1f, 1.28f};
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final SharedPreferences prefs;
     private final HitCallback hitCallback;
-    private final Random random = new Random();
     private final ArrayList<Wall> walls = new ArrayList<>();
     private final ToneGenerator tone;
+    private SceneListener sceneListener;
     private String state = "menu";
     private String panel = "main";
     private int difficulty = 2, lives = 4, hits, dodged, best, currentIndex, startAtWall = 1;
-    private int mode = 0;
     private boolean muted, vibration = true, touchButtons = true, infiniteEasy, gyro, jumping;
     private boolean left, right, duck;
     private float jumpY, jumpVelocity, cameraX, cameraY, worldScroll, elapsed;
     private float lastFrame, touchX, touchY;
     private boolean swiped;
-    private int menuScroll;
     private float bannerTime;
     private String message = "";
     private float messageTime;
-    private long frameTime;
 
     private static final class Wall {
         int number, phase;
@@ -73,6 +103,7 @@ final class GameView extends View {
         prefs = preferences;
         hitCallback = callback;
         setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        setBackgroundColor(Color.TRANSPARENT);
         difficulty = prefs.getInt("difficulty", 2);
         muted = prefs.getBoolean("muted", false);
         vibration = prefs.getBoolean("vibration", true);
@@ -81,6 +112,11 @@ final class GameView extends View {
         best = prefs.getInt("best", 0);
         tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 55);
         postInvalidateOnAnimation();
+    }
+
+    void setSceneListener(SceneListener listener) {
+        sceneListener = listener;
+        publishScene();
     }
 
     void onResumeGame() { lastFrame = 0; invalidate(); }
@@ -301,6 +337,7 @@ final class GameView extends View {
         float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, Math.max(0, (now - lastFrame) / 1000f));
         lastFrame = now;
         update(dt);
+        publishScene();
         drawGame(canvas);
         if (messageTime > 0) messageTime -= dt;
         postInvalidateOnAnimation();
@@ -308,155 +345,33 @@ final class GameView extends View {
 
     private void drawGame(Canvas c) {
         float w = getWidth(), h = getHeight();
-        c.drawColor(0xff090605);
-        p.setShader(new RadialGradient(w / 2, h / 2, h * 0.8f,
-                new int[]{0xff241711, 0xff090605}, null, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, p); p.setShader(null);
-        drawCorridor(c, w, h);
         if ("playing".equals(state) || "paused".equals(state)) {
-            int end = Math.min(walls.size() - 1, currentIndex + 5);
-            for (int i = end; i >= Math.max(0, currentIndex - 1); i--) drawWall(c, walls.get(i), w, h, i == currentIndex);
             drawHud(c, w, h);
             drawTop(c, w);
             if (touchButtons) drawPad(c, w, h);
             if ("paused".equals(state)) drawOverlay(c, w, h, "PAUSADO", "PAREDE " + (currentIndex + 1));
         } else if ("menu".equals(state)) {
-            Wall demo = new Wall(1, 0, 6.2f, "left", "totem");
-            drawWall(c, demo, w, h, true);
             drawMenu(c, w, h);
         } else if ("paused".equals(state)) drawOverlay(c, w, h, "PAUSADO", "PAREDE " + (currentIndex + 1));
         else if ("victory".equals(state)) drawOverlay(c, w, h, message, "Paredes desviadas: " + dodged + "   Recorde: " + best);
         if (messageTime > 0) drawToast(c, w);
     }
 
-    private void drawCorridor(Canvas c, float w, float h) {
-        float cx = w / 2, horizon = h * .45f;
-        p.setShader(new LinearGradient(0, 0, 0, h, 0xff05040a, 0xff100a08, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, p); p.setShader(null);
-        Path leftWall = new Path();
-        leftWall.moveTo(cx - w * .08f, horizon); leftWall.lineTo(0, h * .14f); leftWall.lineTo(0, h); leftWall.lineTo(cx - w * .15f, h); leftWall.close();
-        p.setColor(0xff58381f); c.drawPath(leftWall, p);
-        Path rightWall = new Path();
-        rightWall.moveTo(cx + w * .08f, horizon); rightWall.lineTo(w, h * .14f); rightWall.lineTo(w, h); rightWall.lineTo(cx + w * .15f, h); rightWall.close();
-        p.setColor(0xff634126); c.drawPath(rightWall, p);
-        Path floor = new Path();
-        floor.moveTo(cx - w * .08f, horizon); floor.lineTo(cx + w * .08f, horizon); floor.lineTo(w, h); floor.lineTo(0, h); floor.close();
-        p.setShader(new LinearGradient(0, horizon, 0, h, 0xff322019, 0xff0f0907, Shader.TileMode.CLAMP));
-        c.drawPath(floor, p); p.setShader(null);
-        p.setColor(0x55ff6b12); p.setStrokeWidth(3);
-        c.drawLine(w * .12f, h, cx - w * .07f, horizon, p);
-        c.drawLine(w * .88f, h, cx + w * .07f, horizon, p);
-        for (int i = 1; i < 8; i++) {
-            float t = (i / 8f + worldScroll * .04f) % 1;
-            float y = horizon + (h - horizon) * t * t;
-            p.setColor(0x405e3e2d); p.setStrokeWidth(1 + t * 3);
-            c.drawLine(0, y, w, y, p);
-        }
-        for (int i = 0; i < 16; i++) {
-            float y = (i * 73 + elapsed * 70) % h;
-            float x = (i * 113) % (int) Math.max(1, w);
-            p.setColor(i % 3 == 0 ? 0xffffa52d : 0x99ffdc90);
-            c.drawCircle(x, y, i % 3 == 0 ? 2.3f : 1.2f, p);
-        }
-    }
-
-    private void drawWall(Canvas c, Wall wall, float w, float h, boolean next) {
-        if (wall.z < .2f || wall.z > 20) return;
-        float s = Math.min(w * .8f, h * .56f) / wall.z;
-        float cx = w / 2 + cameraX * s, cy = h * .455f + cameraY * s;
-        float fw = Math.min(w * .86f, s * 2.1f), fh = Math.min(h * .70f, s * 2.76f);
-        float l = cx - fw / 2, r = cx + fw / 2, t = cy - fh / 2, b = cy + fh / 2;
-        float depth = Math.max(4, fw * .07f);
-        p.setColor(0xff1a0a04);
-        Path extrusion = new Path(); extrusion.moveTo(r, t); extrusion.lineTo(r + depth, t + depth * .5f);
-        extrusion.lineTo(r + depth, b + depth * .5f); extrusion.lineTo(r, b); extrusion.close(); c.drawPath(extrusion, p);
-        int base = new int[]{0xffa45c2b, 0xff6a4b30, 0xff683b42, 0xff7c2d1d}[wall.phase];
-        p.setShader(new LinearGradient(l, t, r, b, lighten(base), darken(base), Shader.TileMode.CLAMP));
-        rect.set(l, t, r, b); c.drawRoundRect(rect, 9, 9, p); p.setShader(null);
-        drawStoneSeams(c, l, t, r, b, wall.phase);
-        if ("jump".equals(wall.hole)) {
-            p.setColor(base); c.drawRect(l, t, r, b - fh * .36f, p);
-            if (wall.kind.contains("spikes")) drawTeeth(c, l, b - fh * .42f, r, b - fh * .06f, 7, false);
-            else if (wall.kind.contains("laser")) drawLaser(c, l, b - fh * .34f, r, b - fh * .26f, PHASE_COLORS[wall.phase]);
-        } else if ("duck".equals(wall.hole)) {
-            p.setColor(base); c.drawRect(l, t + fh * .34f, r, b, p);
-            if ("spikes_top".equals(wall.kind)) drawTeeth(c, l, t + fh * .12f, r, t + fh * .37f, 7, true);
-            else if ("laser".equals(wall.kind)) drawLaser(c, l, t + fh * .30f, r, t + fh * .35f, PHASE_COLORS[wall.phase]);
+    private void publishScene() {
+        if (sceneListener == null) return;
+        int phase = walls.isEmpty() ? 0 : walls.get(Math.min(currentIndex, walls.size() - 1)).phase;
+        ArrayList<SceneWall> renderWalls = new ArrayList<>();
+        if ("menu".equals(state)) {
+            renderWalls.add(new SceneWall(new Wall(1, 0, 5.5f, "left", "totem"), true));
+            renderWalls.add(new SceneWall(new Wall(2, 0, 10.2f, "right", "totem"), false));
         } else {
-            float holeX = wall.sliding
-                    ? l + (1 - wall.slideX) * fw / 2
-                    : "left".equals(wall.hole) ? l + fw / 2 : l;
-            p.setColor(0x99100502); c.drawRect(holeX, t, holeX + fw / 2, b, p);
-            drawMonsterFace(c, holeX, t, fw / 2, fh, wall.phase);
-            if (wall.kind.contains("spikes")) drawTeeth(c, holeX, t + fh * .26f, holeX + fw / 2, b - fh * .18f, 5, "left".equals(wall.hole));
-            if ("laser".equals(wall.kind)) drawLaser(c, holeX, t + fh * .16f, holeX + fw / 2, b - fh * .16f, PHASE_COLORS[wall.phase]);
+            int begin = Math.max(0, currentIndex - 1);
+            int end = Math.min(walls.size(), currentIndex + 7);
+            for (int i = begin; i < end; i++) renderWalls.add(new SceneWall(walls.get(i), i == currentIndex));
         }
-        if (next && wall.number <= 50) {
-            p.setColor(GOLD); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(2, 6 / wall.z));
-            if ("left".equals(wall.hole)) rect.set(l + 4, t + 4, l + fw / 2 - 3, b - 4);
-            else if ("right".equals(wall.hole)) rect.set(l + fw / 2 + 3, t + 4, r - 4, b - 4);
-            else if ("jump".equals(wall.hole)) rect.set(l + 4, t + 4, r - 4, b - fh * .36f);
-            else rect.set(l + 4, t + fh * .34f, r - 4, b - 4);
-            c.drawRoundRect(rect, 4, 4, p); p.setStyle(Paint.Style.FILL);
-        }
+        sceneListener.onScene(new SceneFrame(state, elapsed, worldScroll, cameraX, cameraY,
+                phase, renderWalls.toArray(new SceneWall[0])));
     }
-
-    private void drawStoneSeams(Canvas c, float l, float t, float r, float b, int phase) {
-        p.setColor(0x44ffe2ad); p.setStrokeWidth(2);
-        for (int i = 1; i < 4; i++) c.drawLine(l, t + (b - t) * i / 4, r, t + (b - t) * i / 4, p);
-        c.drawLine(l + (r-l)/2, t, l + (r-l)/2, b, p);
-        p.setColor(PHASE_COLORS[phase]); p.setStrokeWidth(3);
-        Path crack = new Path(); crack.moveTo(l, t + (b-t)*.24f); crack.lineTo(l+(r-l)*.2f, t+(b-t)*.31f);
-        crack.lineTo(l+(r-l)*.17f, t+(b-t)*.39f); crack.lineTo(l+(r-l)*.34f, t+(b-t)*.47f);
-        c.drawPath(crack, p);
-    }
-
-    private void drawMonsterFace(Canvas c, float x, float y, float w, float h, int phase) {
-        float eyeY = y + h * .32f;
-        for (int i = 0; i < 2; i++) {
-            float ex = x + w * (i == 0 ? .27f : .73f);
-            rect.set(ex-w*.16f, eyeY-h*.08f, ex+w*.16f, eyeY+h*.06f);
-            p.setColor(0xff250904); c.drawRoundRect(rect, 4, 4, p);
-            p.setShader(new LinearGradient(ex, eyeY-h*.05f, ex, eyeY+h*.05f,
-                    new int[]{0xffffffd0, 0xffffd21f, 0xffff4c05}, null, Shader.TileMode.CLAMP));
-            c.drawRoundRect(rect, 4, 4, p); p.setShader(null);
-            p.setColor(Color.WHITE); c.drawRect(ex-w*.04f, eyeY-h*.025f, ex+w*.015f, eyeY+h*.015f, p);
-        }
-        p.setColor(0xff281007);
-        Path brow = new Path(); brow.moveTo(x+w*.02f, eyeY-h*.24f); brow.lineTo(x+w*.48f, eyeY-h*.10f);
-        brow.lineTo(x+w*.46f, eyeY+h*.02f); brow.lineTo(x+w*.02f, eyeY-h*.05f); brow.close(); c.drawPath(brow,p);
-        Path brow2 = new Path(); brow2.moveTo(x+w*.98f, eyeY-h*.24f); brow2.lineTo(x+w*.52f, eyeY-h*.10f);
-        brow2.lineTo(x+w*.54f, eyeY+h*.02f); brow2.lineTo(x+w*.98f, eyeY-h*.05f); brow2.close(); c.drawPath(brow2,p);
-        Path nose = new Path(); nose.moveTo(x+w*.5f, eyeY+h*.08f); nose.lineTo(x+w*.62f, eyeY+h*.22f); nose.lineTo(x+w*.38f, eyeY+h*.22f); nose.close();
-        p.setColor(0xff3d1a0a); c.drawPath(nose,p);
-        float my = y+h*.64f;
-        rect.set(x+w*.08f,my,x+w*.92f,y+h*.94f); p.setColor(0xff260501); c.drawRoundRect(rect,5,5,p);
-        p.setColor(phase == 1 ? 0xff087db5 : phase == 2 ? 0xff9d1c9f : 0xffb51c10);
-        rect.set(x+w*.12f,my+h*.025f,x+w*.88f,y+h*.91f); c.drawRect(rect,p);
-        drawTeeth(c,x+w*.12f,my,x+w*.88f,y+h*.91f,5,true);
-    }
-
-    private void drawTeeth(Canvas c, float l, float t, float r, float b, int count, boolean down) {
-        float tw = (r-l)/count;
-        p.setColor(0xffffdba8);
-        for (int i=0;i<count;i++) {
-            float x=l+i*tw;
-            Path tooth = new Path();
-            if (down) { tooth.moveTo(x,t); tooth.lineTo(x+tw,t); tooth.lineTo(x+tw*.5f,t+(b-t)*.72f); }
-            else { tooth.moveTo(x,b); tooth.lineTo(x+tw,b); tooth.lineTo(x+tw*.5f,b-(b-t)*.72f); }
-            tooth.close(); c.drawPath(tooth,p);
-        }
-    }
-
-    private void drawLaser(Canvas c, float l, float t, float r, float b, int color) {
-        p.setColor(color); p.setShadowLayer(14,0,0,color); c.drawRect(l,t,r,b,p); p.clearShadowLayer();
-        p.setColor(Color.WHITE); c.drawRect(l,t+(b-t)*.35f,r,t+(b-t)*.65f,p);
-    }
-
-    private int lighten(int color) {
-        return Color.rgb(Math.min(255,Color.red(color)+55),Math.min(255,Color.green(color)+40),Math.min(255,Color.blue(color)+25));
-    }
-    private int darken(int color) { return Color.rgb(Color.red(color)/3,Color.green(color)/3,Color.blue(color)/3); }
 
     private void drawHud(Canvas c, float w, float h) {
         if (bannerTime > 0) {

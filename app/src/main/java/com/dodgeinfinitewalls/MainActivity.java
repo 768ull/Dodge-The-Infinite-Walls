@@ -14,9 +14,11 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
 
 public final class MainActivity extends Activity implements SensorEventListener {
     private GameView game;
+    private ThreeDSceneView scene;
     private SensorManager sensors;
     private Sensor accelerometer;
     private Vibrator vibrator;
@@ -34,8 +36,15 @@ public final class MainActivity extends Activity implements SensorEventListener 
         sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         accelerometer = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        FrameLayout root = new FrameLayout(this);
+        scene = new ThreeDSceneView(this);
         game = new GameView(this, getSharedPreferences("dodge_native", MODE_PRIVATE), this::vibrate);
-        setContentView(game);
+        game.setSceneListener(scene::setScene);
+        root.addView(scene, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(game, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
     }
 
     private void hideSystemBars() {
@@ -64,6 +73,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if (sensors != null && accelerometer != null) {
             sensors.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
         }
+        if (scene != null) scene.onResume();
         if (game != null) game.onResumeGame();
     }
 
@@ -71,6 +81,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     protected void onPause() {
         if (sensors != null) sensors.unregisterListener(this);
         if (game != null) game.onPauseGame();
+        if (scene != null) scene.onPause();
         super.onPause();
     }
 
