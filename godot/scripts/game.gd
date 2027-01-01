@@ -6,7 +6,7 @@ const ObstacleScript = preload("res://scripts/obstacle_3d.gd")
 const PLAYER_Z := 2.2
 const LANES := {"left": -1.35, "center": 0.0, "right": 1.35}
 
-var catalog: RefCounted
+var catalog: PatternCatalog
 var player: Node3D
 var player_mesh: MeshInstance3D
 var camera: Camera3D
@@ -172,16 +172,11 @@ func _build_particles() -> void:
 		embers.gravity = Vector3(0, 0.18, 0)
 		embers.scale_amount_min = 0.025
 		embers.scale_amount_max = 0.07
-		var particle_mat := ParticleProcessMaterial.new()
-		particle_mat.color = Color("#ff9d31")
-		embers.process_material = particle_mat
+		embers.color = Color("#ff9d31")
 		var particle_mesh := SphereMesh.new()
 		particle_mesh.radius = 0.045
 		particle_mesh.height = 0.09
-		var particle_instance := MeshInstance3D.new()
-		particle_instance.mesh = particle_mesh
-		particle_instance.material_override = _make_material(Color("#ff9b31"), 0.1, 0.35, true)
-		embers.draw_pass_1 = particle_instance.mesh
+		embers.mesh = particle_mesh
 		add_child(embers)
 
 	sample_player = AudioStreamPlayer.new()
@@ -567,6 +562,8 @@ func _set_action(action: String) -> void:
 		return
 	if action not in ["left", "right", "jump", "duck"]:
 		return
+	if current_action == action:
+		return
 	current_action = action
 	if action == "jump":
 		jump_timer = 0.78
@@ -648,9 +645,7 @@ func _resolve_obstacle(obstacle_node: Node3D) -> void:
 	_reset_action()
 	_update_hud()
 	_save_progress()
-	if passed_walls >= catalog.get_base_wall_count() and difficulty != "very_easy":
-		_finish_game(true)
-	elif difficulty == "very_easy" and passed_walls >= 50 and not very_easy_infinite:
+	if difficulty == "very_easy" and passed_walls >= catalog.get_base_wall_count() and not very_easy_infinite:
 		_finish_game(true)
 
 func _process(delta: float) -> void:
@@ -721,7 +716,7 @@ func _read_motion_sensor() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(status_label):
 		return
-	status_label.text = "PAREDES %d / %s" % [passed_walls, "∞" if next_wall_number > 50 else "50"]
+	status_label.text = "PAREDES %d / %s" % [passed_walls, "∞" if passed_walls >= 50 else "50"]
 	progress_label.text = "RECORDE %d  ·  ERROS %d" % [best_wall, hits]
 	lives_label.text = "VIDAS ∞" if difficulty == "very_easy" else ("VIDAS " + "♥ ".repeat(maxi(0, lives)))
 	action_label.text = "AÇÃO: " + {"center":"CENTRO","left":"ESQUERDA","right":"DIREITA","jump":"PULO","duck":"ABAIXAR"}.get(current_action, "CENTRO")
