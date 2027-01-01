@@ -774,18 +774,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			swipe_start = event.position
 			swipe_active = true
 		elif swipe_active:
-			var swipe_delta: Vector2 = event.position - swipe_start
-			if swipe_delta.length() > 36.0:
-				if absf(swipe_delta.x) > absf(swipe_delta.y):
-					_set_action("left" if delta.x < 0.0 else "right")
+			var touch_delta: Vector2 = event.position - swipe_start
+			if touch_delta.length() > 36.0:
+				if absf(touch_delta.x) > absf(touch_delta.y):
+					_set_action("left" if touch_delta.x < 0.0 else "right")
 				else:
-					_set_action("jump" if delta.y < 0.0 else "duck")
+					_set_action("jump" if touch_delta.y < 0.0 else "duck")
 			swipe_active = false
 	if event is InputEventScreenDrag and swipe_active:
-		var delta := event.position - swipe_start
-		if swipe_delta.length() > 58.0:
-			if absf(delta.x) > absf(delta.y):
-				_set_action("left" if delta.x < 0.0 else "right")
+		var drag_delta: Vector2 = event.position - swipe_start
+		if drag_delta.length() > 58.0:
+			if absf(drag_delta.x) > absf(drag_delta.y):
+				_set_action("left" if drag_delta.x < 0.0 else "right")
 			else:
-				_set_action("jump" if delta.y < 0.0 else "duck")
+				_set_action("jump" if drag_delta.y < 0.0 else "duck")
 			swipe_active = false
