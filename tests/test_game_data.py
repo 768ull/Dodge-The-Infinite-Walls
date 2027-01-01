@@ -63,6 +63,17 @@ class GameDataTests(unittest.TestCase):
         self.assertNotIn('phase["id"] = 5', catalog)
         self.assertIn('phase["color"]', catalog)
 
+    def test_active_scene_is_native_first_person_canvas(self):
+        scene = (GODOT / "scenes" / "main.tscn").read_text(encoding="utf-8")
+        script = (GODOT / "scripts" / "first_person_game.gd").read_text(encoding="utf-8")
+        self.assertIn('type="Control"', scene)
+        self.assertIn('first_person_game.gd', scene)
+        self.assertIn('"camera_mode": "first_person"', script)
+        self.assertIn('"visible_player_model": false', script)
+        self.assertIn("func _project(", script)
+        self.assertIn("func _draw_corridor(", script)
+        self.assertIn("func _draw_wall(", script)
+
     def test_native_game_has_no_webview_or_html_runtime(self):
         scripts = list((GODOT / "scripts").glob("*.gd"))
         self.assertTrue(scripts)

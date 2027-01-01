@@ -261,7 +261,7 @@ func _draw_corridor(projection: Dictionary, active_phase: Dictionary) -> void:
 		var p := _project(float(spark.x), float(spark.y), float(spark.z), projection)
 		var depth_fade := maxf(0.12, minf(1.0, 1.0 - float(spark.z) / 19.0))
 		var twinkle := 0.72 + 0.28 * sin(elapsed_time * 6.5 + float(spark.phase))
-		var radius := maxf(1.2, float(spark.size) * (float(_project(0, 0, float(spark.z), projection).x) * 0.0 + float(projection.f) / float(spark.z) / 230.0))
+		var radius := maxf(1.2, float(spark.size) * float(projection.f) / float(spark.z) / 230.0)
 		var glow_color := _phase_color(active_phase, "crackGlow", "#ff9a28")
 		draw_circle(p, radius * 2.5, Color(glow_color.r, glow_color.g, glow_color.b, clampf(float(spark.alpha) * depth_fade * twinkle * 0.18, 0.0, 1.0)))
 		draw_circle(p, maxf(0.7, radius * 0.45), Color(1.0, 0.93, 0.72, clampf(float(spark.alpha) * depth_fade * twinkle, 0.0, 1.0)))
@@ -642,6 +642,9 @@ func continue_game() -> void:
 		hits = int(settings_file.get_value("progress", "hits", 0))
 		lives = int(settings_file.get_value("progress", "lives", MAX_LIVES))
 		_refresh_ui()
+
+func _finish_game(victory: bool = false) -> void:
+	finish_game(victory)
 
 func finish_game(victory: bool = false) -> void:
 	game_state = "victory" if victory else "game_over"
