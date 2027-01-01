@@ -689,7 +689,7 @@ func _draw_hud(phase: Dictionary) -> void:
 		draw_rect(Rect2(bar_x - 3, bar_y - 3, bar_w + 6, 20), Color(1, 1, 1, 0.6), false, 1.5, true)
 		var progress := clampf(float(dodged) / 50.0, 0.0, 1.0)
 		draw_rect(Rect2(bar_x, bar_y, maxf(8.0, bar_w * progress), 14), _phase_color(phase, "color", "#ffb703"))
-		draw_string(ThemeDB.fallback_font, Vector2(cx, view.y * 0.72), "AÇÃO: " + current_action.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, view.x, 15, Color("#fff0d0"))
+		draw_string(ThemeDB.fallback_font, Vector2(0.0, view.y * 0.72), "AÇÃO: " + current_action.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, view.x, 15, Color("#fff0d0"))
 
 func _draw_centered_text(value: String, position: Vector2, font_size: int, fill: Color, outline: Color, outline_size: int) -> void:
 	var font := ThemeDB.fallback_font
@@ -903,6 +903,7 @@ func _set_action(action: String, from_tap: bool = true) -> void:
 		return
 	if action == "jump":
 		if not is_jumping:
+			_play_dodge_sfx()
 			is_jumping = true
 			jump_velocity = 4.25
 			jump_height = 0.0

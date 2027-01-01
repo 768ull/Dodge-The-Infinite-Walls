@@ -41,6 +41,31 @@ func _initialize() -> void:
 	await process_frame
 	game.call("start_game")
 	await process_frame
+	var menu_panel: PanelContainer = game.get("menu_panel")
+	if menu_panel == null or menu_panel.visible:
+		_fail("O menu continua cobrindo a partida depois de start_game().")
+		return
+	var audio_channels: Array = game.get("audio_players")
+	if audio_channels.size() != 8:
+		_fail("A cena não criou os canais nativos de áudio.")
+		return
+	var tone: AudioStreamWAV = game.call("_make_tone_stream", 440.0, 0.12, "sine", 0.25)
+	if tone == null or tone.data.size() < 1000:
+		_fail("O sintetizador não produziu um fluxo PCM válido.")
+		return
+	var audio_has_signal := false
+	for byte_offset in range(0, mini(tone.data.size(), 256), 2):
+		if tone.data.decode_s16(byte_offset) != 0:
+			audio_has_signal = true
+			break
+	if not audio_has_signal:
+		_fail("O fluxo de áudio PCM está silencioso.")
+		return
+	var beat_before := int(game.get("beat_step"))
+	game.call("_play_beat", catalog.get_phase_for_wall(1))
+	if int(game.get("beat_step")) != beat_before + 1:
+		_fail("A batida musical da fase não avançou.")
+		return
 	var state: Dictionary = game.call("get_visual_state")
 	if str(state.get("camera_mode", "")) != "first_person":
 		_fail("A câmera não está em primeira pessoa.")
@@ -67,7 +92,13 @@ func _initialize() -> void:
 		"obstacle_kind_occurrences": kind_counts,
 		"infinite_phase_ids": phase_samples,
 		"native_view": state,
+		"audio_channels": audio_channels.size(),
+		"native_audio_pcm_samples": tone.data.size() / 2,
 		"checks": [
+			"JOGAR fecha o painel inicial",
+			"HUD multilinha fica visível durante a partida",
+			"oito canais nativos de áudio são criados",
+			"PCM não silencioso e batida por fase são gerados",
 			"250 paredes e todas as ações seguras verificadas",
 			"oito tipos de obstáculo presentes",
 			"quatro fases alternam no modo infinito",
