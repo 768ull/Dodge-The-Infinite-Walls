@@ -1,0 +1,761 @@
+{
+  "lives": 4,
+  "base_wall_count": 50,
+  "infinite_pattern_count": 100,
+  "phases": [
+    {
+      "id": 1,
+      "from": 1,
+      "to": 11,
+      "bannerTop": "DESVIE DOS OBSTÁCULOS",
+      "bannerMain": "APRENDA O CAMINHO",
+      "color": "#ffb72b",
+      "crack": "#ff9d1c",
+      "speed": 2.35,
+      "spacing": 4.1,
+      "show_arrows": true,
+      "bpm": 122
+    },
+    {
+      "id": 2,
+      "from": 12,
+      "to": 22,
+      "bannerTop": "FASE 2",
+      "bannerMain": "MAIS RÁPIDO!",
+      "color": "#48d1ff",
+      "crack": "#42d4ff",
+      "speed": 3.15,
+      "spacing": 4.1,
+      "show_arrows": true,
+      "bpm": 142
+    },
+    {
+      "id": 3,
+      "from": 23,
+      "to": 32,
+      "bannerTop": "FASE 3",
+      "bannerMain": "OBSTÁCULOS MÓVEIS!",
+      "color": "#e080ff",
+      "crack": "#e04cff",
+      "speed": 2.95,
+      "spacing": 4.45,
+      "show_arrows": true,
+      "bpm": 136
+    },
+    {
+      "id": 4,
+      "from": 33,
+      "to": 50,
+      "bannerTop": "FASE VERMELHA",
+      "bannerMain": "SEM SETAS!",
+      "color": "#ff644d",
+      "crack": "#ff3b30",
+      "speed": 3.75,
+      "spacing": 4.15,
+      "show_arrows": false,
+      "bpm": 158
+    }
+  ],
+  "infinite_patterns": [
+    {
+      "id": 1,
+      "kind": "totem",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 2,
+      "kind": "laser",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 3,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 4,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 5,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 6,
+      "kind": "totem",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 7,
+      "kind": "laser",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 8,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 9,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 10,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 11,
+      "kind": "totem",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 12,
+      "kind": "laser",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 13,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 14,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 15,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 16,
+      "kind": "totem",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 17,
+      "kind": "laser",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 18,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 19,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 20,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 21,
+      "kind": "totem",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 22,
+      "kind": "laser",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 23,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 24,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 25,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 26,
+      "kind": "totem",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 27,
+      "kind": "laser",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 28,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 29,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 30,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 31,
+      "kind": "totem",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 32,
+      "kind": "laser",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 33,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 34,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 35,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 36,
+      "kind": "totem",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 37,
+      "kind": "laser",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 38,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 39,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 40,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 41,
+      "kind": "totem",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 42,
+      "kind": "laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 43,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 44,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 45,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 46,
+      "kind": "totem",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 47,
+      "kind": "laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 48,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 49,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 50,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 51,
+      "kind": "totem",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 52,
+      "kind": "laser",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 53,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 54,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 55,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 56,
+      "kind": "totem",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 57,
+      "kind": "laser",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 58,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 59,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 60,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 61,
+      "kind": "totem",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 62,
+      "kind": "laser",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 63,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 64,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 65,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 66,
+      "kind": "totem",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 67,
+      "kind": "laser",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 68,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 69,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 70,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 71,
+      "kind": "totem",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 72,
+      "kind": "laser",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 73,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 74,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 75,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 76,
+      "kind": "totem",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 77,
+      "kind": "laser",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 78,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 79,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 80,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 81,
+      "kind": "totem",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 82,
+      "kind": "laser",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 83,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 84,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 85,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 86,
+      "kind": "totem",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 87,
+      "kind": "laser",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 88,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": true,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 89,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 90,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 91,
+      "kind": "totem",
+      "hole": "duck",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 92,
+      "kind": "laser",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 93,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 3.45
+    },
+    {
+      "id": 94,
+      "kind": "spikes_side",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.7
+    },
+    {
+      "id": 95,
+      "kind": "saw_slide",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 3.95
+    },
+    {
+      "id": 96,
+      "kind": "totem",
+      "hole": "right",
+      "slides": false,
+      "slide_speed": 4.2
+    },
+    {
+      "id": 97,
+      "kind": "laser",
+      "hole": "left",
+      "slides": true,
+      "slide_speed": 4.45
+    },
+    {
+      "id": 98,
+      "kind": "low_laser",
+      "hole": "jump",
+      "slides": false,
+      "slide_speed": 4.7
+    },
+    {
+      "id": 99,
+      "kind": "spikes_side",
+      "hole": "left",
+      "slides": false,
+      "slide_speed": 3.2
+    },
+    {
+      "id": 100,
+      "kind": "saw_slide",
+      "hole": "right",
+      "slides": true,
+      "slide_speed": 3.45
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+name: Native Android 3D CI
+
+on:
+  push:
+    branches:
+      - rebuild/android-3d-native
+    paths:
+      - "godot/**"
+      - "tests/**"
+      - "tools/**"
+      - ".github/workflows/native-android-ci.yml"
+      - "dodge_infinite_walls_adaptive_icons_jogo.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate source data
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Import original Android icon resources
+        run: |
+          python tools/prepare_android_assets.py
+          test -s godot/assets/dodge_icon_original.png
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0" "ndk;29.0.14206865"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Download Godot 4.8 stable
+        run: |
+          curl --fail --location --retry 3             https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip             --output /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+
+      - name: Install Godot export templates
+        run: |
+          curl --fail --location --retry 3             https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz             --output /tmp/godot-templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.8.stable/"
+
+      - name: Configure Godot Android paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Import project and verify GDScript
+        working-directory: godot
+        run: |
+          godot --headless --editor --path . --import
+          godot --headless --path . --script res://tests/smoke_test.gd
+
+      - name: Export debug APK
+        working-directory: godot
+        run: |
+          mkdir -p ../build
+          godot --headless --path . --export-debug "Android" ../build/DodgeTheInfiniteWalls-debug.apk
+          test -s ../build/DodgeTheInfiniteWalls-debug.apk
+
+      - name: Upload APK and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dodge-The-Infinite-Walls-Android-debug
+          path: |
+            build/*.apk
+            godot/.godot/editor/imported/
+          if-no-files-found: warn
+          retention-days: 14

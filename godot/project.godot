@@ -1,0 +1,31 @@
+; Dodge The Infinite Walls — Native Android 3D
+; Godot Engine 4.8-stable / GL Compatibility (OpenGL ES 3.0)
+config_version=5
+
+[application]
+config/name="Dodge The Infinite Walls"
+config/description="A reconstrução nativa 3D de Dodge The Infinite Walls."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+; O ícone definitivo é importado do pacote original pelo helper antes da exportação.
+icon="res://assets/icon_fallback.svg"
+
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/window_width_override=720
+window/size/window_height_override=1280
+window/stretch/mode="canvas_items"
+window/handheld/orientation=1
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.012, 0.018, 0.03, 1)
+
+[physics]
+3d/default_gravity=20.0
+
+[audio]
+default_bus_layout="res://default_bus_layout.tres"
