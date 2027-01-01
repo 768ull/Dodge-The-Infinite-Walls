@@ -4,6 +4,8 @@ const CatalogScript = preload("res://scripts/pattern_catalog.gd")
 const ObstacleScript = preload("res://scripts/obstacle_3d.gd")
 
 func _initialize() -> void:
+	await process_frame
+	print("QUALITY_JUDGE_STARTED")
 	var catalog = CatalogScript.new()
 	var action_set := {"left": true, "right": true, "jump": true, "duck": true}
 	var kind_counts: Dictionary = {}
