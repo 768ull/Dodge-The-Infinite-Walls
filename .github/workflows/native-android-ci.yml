@@ -107,5 +107,10 @@ jobs:
           path: |
             build/*.apk
             godot/.godot/editor/imported/
+            godot/assets/dodge_icon_original.png
+            godot/assets/dodge_icon_modern.png
+            godot/assets/dodge_icon_foreground.png
+            godot/assets/dodge_icon_background.png
+            godot/assets/dodge_icon_monochrome.png
           if-no-files-found: warn
           retention-days: 14

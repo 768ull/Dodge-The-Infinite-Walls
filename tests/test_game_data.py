@@ -44,6 +44,12 @@ class GameDataTests(unittest.TestCase):
             self.assertGreater(phase["spacing"], 0)
             self.assertGreater(phase["bpm"], 0)
 
+    def test_project_targets_current_android_and_mobile_texture_compression(self):
+        project = (ROOT / "godot" / "project.godot").read_text(encoding="utf-8")
+        preset = (ROOT / "godot" / "export_presets.cfg").read_text(encoding="utf-8")
+        self.assertIn("import_etc2_astc=true", project)
+        self.assertIn('gradle_build/target_sdk="37"', preset)
+
     def test_native_game_has_no_webview_or_html_runtime(self):
         scripts = list((GODOT / "scripts").glob("*.gd"))
         self.assertTrue(scripts)
