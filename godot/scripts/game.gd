@@ -385,7 +385,7 @@ func _build_ui() -> void:
 	settings_box.add_theme_constant_override("separation", 6)
 	menu_box.add_child(settings_box)
 	var sensor_toggle := CheckButton.new()
-	sensor_toggle.text = "Controle por inclinação (giroscópio)"
+	sensor_toggle.text = "Inclinar aparelho (acelerômetro)"
 	sensor_toggle.button_pressed = gyro_enabled
 	sensor_toggle.toggled.connect(func(value: bool): gyro_enabled = value; _save_settings())
 	settings_box.add_child(sensor_toggle)
@@ -604,18 +604,24 @@ func start_game() -> void:
 	_save_progress()
 
 func continue_game() -> void:
+	# Captura o progresso antes de start_game(), que inicializa e salva uma partida nova.
 	var wall_num := int(save_data.get_value("progress", "wall_num", 1))
+	var saved_passed := int(save_data.get_value("progress", "passed", maxi(0, wall_num - 1)))
+	var saved_hits := int(save_data.get_value("progress", "hits", 0))
+	var saved_lives := int(save_data.get_value("progress", "lives", catalog.get_lives()))
 	if wall_num <= 1:
 		start_game()
 		return
+
 	start_game()
 	next_wall_number = wall_num
-	passed_walls = int(save_data.get_value("progress", "passed", wall_num - 1))
-	hits = int(save_data.get_value("progress", "hits", 0))
-	lives = int(save_data.get_value("progress", "lives", catalog.get_lives()))
+	passed_walls = saved_passed
+	hits = saved_hits
+	lives = 999 if difficulty == "very_easy" else saved_lives
 	_clear_obstacles()
 	_spawn_initial_obstacles()
 	_update_hud()
+	_save_progress()
 
 func _spawn_initial_obstacles() -> void:
 	var z := -20.0
@@ -749,7 +755,7 @@ func _process(delta: float) -> void:
 	if gyro_enabled:
 		_read_motion_sensor()
 	_update_player(delta)
-	var phase := catalog.get_phase_for_wall(maxi(1, passed_walls + 1))
+	var phase := catalog.get_phase_for_wall(_get_next_unresolved_wall_number())
 	var phase_id := int(phase.get("id", 1))
 	if phase_id != last_phase_id:
 		last_phase_id = phase_id
@@ -812,7 +818,7 @@ func _read_motion_sensor() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(status_label):
 		return
-	status_label.text = "PAREDES %d / %s" % [passed_walls, "∞" if passed_walls >= 50 else "50"]
+	status_label.text = "PAREDES %d / %s" % [passed_walls, "∞" if _get_next_unresolved_wall_number() > 50 else "50"]
 	progress_label.text = "RECORDE %d  ·  ERROS %d" % [best_wall, hits]
 	lives_label.text = "VIDAS ∞" if difficulty == "very_easy" else ("VIDAS " + "♥ ".repeat(maxi(0, lives)))
 	action_label.text = "AÇÃO: " + {"center":"CENTRO","left":"ESQUERDA","right":"DIREITA","jump":"PULO","duck":"ABAIXAR"}.get(current_action, "CENTRO")
@@ -826,8 +832,16 @@ func _save_settings() -> void:
 	save_data.set_value("settings", "very_easy_infinite", very_easy_infinite)
 	save_data.save("user://dodge_settings.cfg")
 
+func _get_next_unresolved_wall_number() -> int:
+	# O número de paredes desviadas não avança quando há uma colisão.
+	# A continuação deve guardar a próxima parede real, não passed_walls + 1.
+	for obstacle_node in active_obstacles:
+		if is_instance_valid(obstacle_node) and not bool(obstacle_node.get("resolved")):
+			return int(obstacle_node.get("wall_number"))
+	return next_wall_number
+
 func _save_progress() -> void:
-	save_data.set_value("progress", "wall_num", passed_walls + 1)
+	save_data.set_value("progress", "wall_num", _get_next_unresolved_wall_number())
 	save_data.set_value("progress", "passed", passed_walls)
 	save_data.set_value("progress", "hits", hits)
 	save_data.set_value("progress", "lives", lives)

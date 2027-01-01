@@ -91,6 +91,8 @@ jobs:
         run: |
           godot --headless --editor --path . --import
           godot --headless --path . --script res://tests/smoke_test.gd
+          godot --headless --path . --script res://tests/quality_judge.gd
+          test -s quality-report.json
 
       - name: Export debug APK
         working-directory: godot
@@ -98,6 +100,10 @@ jobs:
           mkdir -p ../build
           godot --headless --path . --export-debug "Android" ../build/DodgeTheInfiniteWalls-debug.apk
           test -s ../build/DodgeTheInfiniteWalls-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose ../build/DodgeTheInfiniteWalls-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging ../build/DodgeTheInfiniteWalls-debug.apk > ../build/apk-badging.txt
+          grep -F "name='dev.dodgeinfinitewalls.android'" ../build/apk-badging.txt
+          grep -F "targetSdkVersion:'37'" ../build/apk-badging.txt
 
       - name: Upload APK and test evidence
         if: always()
@@ -112,5 +118,7 @@ jobs:
             godot/assets/dodge_icon_foreground.png
             godot/assets/dodge_icon_background.png
             godot/assets/dodge_icon_monochrome.png
+            godot/quality-report.json
+            build/apk-badging.txt
           if-no-files-found: warn
           retention-days: 14

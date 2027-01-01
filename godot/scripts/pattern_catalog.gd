@@ -40,7 +40,6 @@ func get_phase_for_wall(wall_num: int) -> Dictionary:
 	phase["spacing"] = maxf(3.65, 4.1 - int(floor(float(wall_num - 51) / 25.0)) * 0.08)
 	phase["show_arrows"] = false
 	phase["bpm"] = mini(182, 160 + int(floor(float(wall_num - 51) / 25.0)) * 4)
-	phase["id"] = 5
 	phase["color"] = ["#ffb72b", "#48d1ff", "#e080ff", "#ff644d"][cycle]
 	return phase
 

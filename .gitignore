@@ -8,3 +8,5 @@ dist/
 godot/assets/dodge_icon_original.png
 godot/assets/android_original/
 godot/.godot/
+
+godot/quality-report.json

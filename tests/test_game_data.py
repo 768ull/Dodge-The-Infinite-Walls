@@ -50,6 +50,18 @@ class GameDataTests(unittest.TestCase):
         self.assertIn("import_etc2_astc=true", project)
         self.assertIn('gradle_build/target_sdk="37"', preset)
 
+    def test_resume_uses_saved_progress_before_new_game_initialization(self):
+        game = (ROOT / "godot" / "scripts" / "game.gd").read_text(encoding="utf-8")
+        continue_block = game.split("func continue_game() -> void:", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertLess(continue_block.index("saved_passed"), continue_block.index("start_game()"))
+        self.assertIn("_get_next_unresolved_wall_number()", game)
+        self.assertNotIn('"wall_num", passed_walls + 1', game)
+
+    def test_infinite_mode_keeps_rotating_original_phase_ids(self):
+        catalog = (ROOT / "godot" / "scripts" / "pattern_catalog.gd").read_text(encoding="utf-8")
+        self.assertNotIn('phase["id"] = 5', catalog)
+        self.assertIn('phase["color"]', catalog)
+
     def test_native_game_has_no_webview_or_html_runtime(self):
         scripts = list((GODOT / "scripts").glob("*.gd"))
         self.assertTrue(scripts)
