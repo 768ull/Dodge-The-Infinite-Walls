@@ -74,7 +74,7 @@ func _build_high_hazard() -> void:
 	_add_box(Vector3(0, 2.1, 0), Vector3(5.0, 0.46, 1.1), Color("#293747"), 0.82, 0.34)
 	for lane_x in LANES:
 		for i in range(3):
-			_add_cone(Vector3(lane_x + (i - 1) * 0.23, 1.72, 0), Vector3(0.16, 0.42, 0.2), phase_color)
+			_add_cone(Vector3(lane_x + (i - 1) * 0.23, 1.88, 0), Vector3(0.16, 0.42, 0.2), phase_color, true)
 
 func _add_totem(x: float) -> void:
 	var body_color := Color("#39495a")
@@ -115,7 +115,7 @@ func _add_saw(x: float) -> void:
 func _add_warning_strip(x: float, y: float) -> void:
 	_add_box(Vector3(x, y, 0.49), Vector3(0.82, 0.09, 0.035), Color("#ffbd35"), 0.2, 0.32, true)
 
-func _add_cone(pos: Vector3, size: Vector3, color: Color) -> void:
+func _add_cone(pos: Vector3, size: Vector3, color: Color, invert: bool = false) -> void:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 0.0
 	mesh.bottom_radius = size.x * 0.5
@@ -123,6 +123,8 @@ func _add_cone(pos: Vector3, size: Vector3, color: Color) -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position = pos
+	if invert:
+		instance.rotation_degrees.z = 180.0
 	instance.material_override = _material(color, 0.7, 0.24)
 	add_child(instance)
 

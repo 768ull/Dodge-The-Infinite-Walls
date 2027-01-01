@@ -8,7 +8,7 @@ config/description="A reconstrução nativa 3D de Dodge The Infinite Walls."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 ; O ícone definitivo é importado do pacote original pelo helper antes da exportação.
-icon="res://assets/icon_fallback.svg"
+icon="res://assets/dodge_icon_modern.png"
 
 [display]
 window/size/viewport_width=720
@@ -28,4 +28,3 @@ environment/defaults/default_clear_color=Color(0.012, 0.018, 0.03, 1)
 3d/default_gravity=20.0
 
 [audio]
-default_bus_layout="res://default_bus_layout.tres"

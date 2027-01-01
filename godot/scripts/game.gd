@@ -216,6 +216,7 @@ func _add_box(parent: Node3D, position: Vector3, size: Vector3, color: Color, me
 func _build_ui() -> void:
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 10
+	ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(ui_layer)
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -306,6 +307,11 @@ func _build_ui() -> void:
 	sensor_toggle.button_pressed = gyro_enabled
 	sensor_toggle.toggled.connect(func(value: bool): gyro_enabled = value; _save_settings())
 	settings_box.add_child(sensor_toggle)
+	var infinite_toggle := CheckButton.new()
+	infinite_toggle.text = "Modo infinito no Muito Fácil"
+	infinite_toggle.button_pressed = very_easy_infinite
+	infinite_toggle.toggled.connect(func(value: bool): very_easy_infinite = value; _save_settings())
+	settings_box.add_child(infinite_toggle)
 	var vibration_toggle := CheckButton.new()
 	vibration_toggle.text = "Vibração"
 	vibration_toggle.button_pressed = vibration_enabled
@@ -604,6 +610,9 @@ func _finish_game(victory: bool) -> void:
 	var result_title: Label = result_panel.get_child(0).get_child(0)
 	result_title.text = "VOCÊ VENCEU!" if victory else "GAME OVER"
 	result_title.add_theme_color_override("font_color", Color("#8bf0ae") if victory else Color("#ff7777"))
+	for child in result_panel.get_child(0).get_children():
+		if child is Label and child != result_title and child.text.begins_with("Paredes desviadas:"):
+			child.queue_free()
 	var result_stats := Label.new()
 	result_stats.text = "Paredes desviadas: %d\nErros: %d\nRecorde: %d" % [passed_walls, hits, best_wall]
 	result_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -723,10 +732,11 @@ func _save_settings() -> void:
 	save_data.set_value("settings", "vibration_enabled", vibration_enabled)
 	save_data.set_value("settings", "touch_controls_enabled", touch_controls_enabled)
 	save_data.set_value("settings", "gyro_enabled", gyro_enabled)
+	save_data.set_value("settings", "very_easy_infinite", very_easy_infinite)
 	save_data.save("user://dodge_settings.cfg")
 
 func _save_progress() -> void:
-	save_data.set_value("progress", "wall_num", next_wall_number)
+	save_data.set_value("progress", "wall_num", passed_walls + 1)
 	save_data.set_value("progress", "passed", passed_walls)
 	save_data.set_value("progress", "hits", hits)
 	save_data.set_value("progress", "lives", lives)
@@ -741,6 +751,7 @@ func _load_save() -> void:
 	vibration_enabled = bool(save_data.get_value("settings", "vibration_enabled", true))
 	touch_controls_enabled = bool(save_data.get_value("settings", "touch_controls_enabled", true))
 	gyro_enabled = bool(save_data.get_value("settings", "gyro_enabled", false))
+	very_easy_infinite = bool(save_data.get_value("settings", "very_easy_infinite", false))
 	best_wall = int(save_data.get_value("records", "best_wall", 0))
 
 func _play_tone(frequency: float, duration: float, volume: float) -> void:
