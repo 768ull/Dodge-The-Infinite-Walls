@@ -24,7 +24,7 @@ Na raiz do repositório, execute:
 python tools/prepare_android_assets.py
 ```
 
-Isso extrai o PNG de loja original e os mipmaps Android contidos em `dodge_infinite_walls_adaptive_icons_jogo.zip`. O original não é sobrescrito. A atualização visual final do ícone exige comparar a arte extraída com a proposta nova.
+Isso extrai o PNG de loja original, usa `godot/assets/dodge_icon_ai_source.png` como arte modernizada e gera os ícones adaptativos Android. O original não é sobrescrito; os mipmaps antigos ficam preservados em `assets/android_original/`.
 
 ## Abrir o projeto
 
