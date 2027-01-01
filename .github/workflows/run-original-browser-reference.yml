@@ -1,0 +1,121 @@
+name: Run original browser game reference
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rebuild/android-3d-native
+    paths:
+      - "Dodge The Infinite Walls.txt"
+      - ".github/workflows/run-original-browser-reference.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  run-original:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout original repository
+        uses: actions/checkout@v4
+
+      - name: Extract HTML from original text source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("Dodge The Infinite Walls.txt").read_text(encoding="utf-8")
+          source = source.lstrip()
+          if source.startswith("```html"):
+              source = source.split("\n", 1)[1]
+          source = source.rstrip()
+          if source.endswith("```"):
+              source = source[:-3].rstrip()
+          if "<canvas" not in source or "function getProj()" not in source:
+              raise SystemExit("A fonte original não contém o Canvas/projeção esperados.")
+          Path("/tmp/dodge-original.html").write_text(source, encoding="utf-8")
+          PY
+
+      - name: Install Playwright
+        run: |
+          npm init -y
+          npm install --save-dev playwright
+          npx playwright install --with-deps chromium
+
+      - name: Execute original game and capture first-person view
+        run: |
+          mkdir -p artifacts
+          cat > run-original.cjs <<'JS'
+          const { chromium } = require("playwright");
+
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const page = await browser.newPage({
+              viewport: { width: 674, height: 1536 },
+              deviceScaleFactor: 1,
+              isMobile: true,
+              hasTouch: true
+            });
+            const pageErrors = [];
+            page.on("pageerror", error => pageErrors.push(String(error)));
+            page.on("console", message => {
+              if (message.type() === "error") pageErrors.push(message.text());
+            });
+
+            await page.goto("file:///tmp/dodge-original.html", { waitUntil: "load" });
+            await page.waitForTimeout(900);
+            await page.screenshot({ path: "artifacts/original-menu.png", fullPage: true });
+
+            const canvas = await page.locator("canvas").count();
+            if (canvas !== 1) throw new Error("Canvas original não foi encontrado.");
+            await page.locator("#startBtn").click();
+            await page.waitForTimeout(2200);
+
+            const playing = await page.evaluate(() => {
+              const pause = document.getElementById("pauseBtn");
+              const touch = document.getElementById("touchBar");
+              return {
+                canvasWidth: document.querySelector("canvas").width,
+                canvasHeight: document.querySelector("canvas").height,
+                pauseVisible: !!pause && getComputedStyle(pause).display !== "none",
+                touchBarVisible: !!touch && !touch.classList.contains("hidden"),
+                stageRect: document.getElementById("stage").getBoundingClientRect().toJSON()
+              };
+            });
+            if (!playing.pauseVisible) throw new Error("O menu não iniciou o estado de jogo.");
+            await page.screenshot({ path: "artifacts/original-gameplay-first-person.png", fullPage: true });
+
+            await page.locator("#btnLeft").dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true });
+            await page.waitForTimeout(350);
+            await page.screenshot({ path: "artifacts/original-gameplay-left-camera.png", fullPage: true });
+
+            if (pageErrors.length) throw new Error("Erros no navegador original: " + pageErrors.join(" | "));
+            require("fs").writeFileSync("artifacts/original-run-report.json", JSON.stringify({
+              result: "PASS",
+              source: "Dodge The Infinite Walls.txt",
+              execution: "Chromium headless",
+              gameMode: "first-person camera projection",
+              gameplay: playing,
+              screenshots: [
+                "original-menu.png",
+                "original-gameplay-first-person.png",
+                "original-gameplay-left-camera.png"
+              ],
+              pageErrors
+            }, null, 2));
+            await browser.close();
+          })().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          JS
+          node run-original.cjs
+
+      - name: Upload original execution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dodge-The-Infinite-Walls-original-browser-reference
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
