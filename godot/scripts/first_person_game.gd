@@ -683,14 +683,12 @@ func _draw_hud(phase: Dictionary) -> void:
 	if game_state == "playing":
 		var line := "PAREDE %d / %s" % [dodged, "∞" if dodged >= 50 and (difficulty != "very_easy" or very_easy_infinite) else "50"]
 		_draw_centered_text(line, Vector2(cx, view.y * 0.625), 17, Color.WHITE, Color("#140804"), 4)
-		var bar_w := minf(view.x * 0.68, 290.0)
+		var bar_w := minf(view.x * 0.52, 230.0)
 		var bar_x := cx - bar_w * 0.5
 		var bar_y := view.y * 0.655
-		draw_rect(Rect2(bar_x - 3, bar_y - 3, bar_w + 6, 20), Color(0.05, 0.025, 0.02, 0.85))
-		draw_rect(Rect2(bar_x - 3, bar_y - 3, bar_w + 6, 20), Color(1, 1, 1, 0.6), false, 1.5, true)
+		draw_rect(Rect2(bar_x - 2, bar_y - 2, bar_w + 4, 13), Color(0.05, 0.025, 0.02, 0.82))
 		var progress := clampf(float(dodged) / 50.0, 0.0, 1.0)
-		draw_rect(Rect2(bar_x, bar_y, maxf(8.0, bar_w * progress), 14), _phase_color(phase, "color", "#ffb703"))
-		draw_string(ThemeDB.fallback_font, Vector2(0.0, view.y * 0.72), "AÇÃO: " + current_action.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, view.x, 15, Color("#fff0d0"))
+		draw_rect(Rect2(bar_x, bar_y, maxf(5.0, bar_w * progress), 9), _phase_color(phase, "color", "#ffb703"))
 
 func _draw_centered_text(value: String, position: Vector2, font_size: int, fill: Color, outline: Color, outline_size: int) -> void:
 	var font := ThemeDB.fallback_font
@@ -1065,31 +1063,49 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			swipe_start = event.position
 			swipe_active = true
-		elif swipe_active:
-			var touch_delta: Vector2 = event.position - swipe_start
-			if touch_delta.length() > 36.0:
-				if absf(touch_delta.x) > absf(touch_delta.y):
-					_set_action("left" if touch_delta.x < 0.0 else "right")
-				else:
-					_set_action("jump" if touch_delta.y < 0.0 else "duck")
+		else:
+			if swipe_active:
+				var touch_delta: Vector2 = event.position - swipe_start
+				if touch_delta.length() > 24.0:
+					_apply_finger_direction(touch_delta)
+				elif game_state == "playing":
+					# Um toque curto no lado esquerdo/direito também desvia.
+					var midpoint := _get_view_size().x * 0.5
+					_set_action("left" if event.position.x < midpoint else "right")
 			swipe_active = false
+			if pose_locked_for_wall == -1 and not held_inputs.values().has(true) and not is_jumping:
+				current_action = "center"
 	elif event is InputEventScreenDrag and swipe_active:
 		var drag_delta: Vector2 = event.position - swipe_start
-		if drag_delta.length() > 58.0:
-			if absf(drag_delta.x) > absf(drag_delta.y):
-				_set_action("left" if drag_delta.x < 0.0 else "right")
-			else:
-				_set_action("jump" if drag_delta.y < 0.0 else "duck")
-			swipe_active = false
+		if drag_delta.length() >= 22.0:
+			_apply_finger_direction(drag_delta)
+			# Recalibra o ponto de arrasto para permitir movimentos contínuos,
+			# em vez de aceitar apenas um único gesto por toque.
+			swipe_start = event.position
+
+func _apply_finger_direction(delta: Vector2) -> void:
+	if game_state != "playing":
+		return
+	if absf(delta.x) >= absf(delta.y):
+		_set_action("left" if delta.x < 0.0 else "right")
+	else:
+		_set_action("jump" if delta.y < 0.0 else "duck")
 
 func _build_ui() -> void:
 	top_stats = PanelContainer.new()
-	top_stats.position = Vector2(10, 10)
-	top_stats.custom_minimum_size = Vector2(0, 82)
-	top_stats.size = Vector2(272, 82)
+	top_stats.anchor_left = 0.0
+	top_stats.anchor_right = 0.68
+	top_stats.anchor_top = 0.0
+	top_stats.anchor_bottom = 0.0
+	top_stats.offset_left = 12.0
+	top_stats.offset_right = -82.0
+	top_stats.offset_top = 12.0
+	top_stats.offset_bottom = 96.0
+	top_stats.custom_minimum_size = Vector2(0, 84)
 	top_stats.add_theme_stylebox_override("panel", _panel_style(Color(0.04, 0.025, 0.02, 0.78), Color(0.9, 0.72, 0.43, 0.55), 14))
 	add_child(top_stats)
 	var stats_stack := VBoxContainer.new()
+	stats_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats_stack.add_theme_constant_override("separation", 1)
 	top_stats.add_child(stats_stack)
 	phase_label = _make_label("FASE 1", 13, Color("#ffdc83"))
@@ -1098,6 +1114,7 @@ func _build_ui() -> void:
 	lives_label = _make_label("♥ ♥ ♥ ♥", 12, Color("#ff7777"))
 	stats_stack.add_child(phase_label)
 	var score_row := HBoxContainer.new()
+	score_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_row.add_theme_constant_override("separation", 12)
 	score_row.add_child(wall_label)
 	score_row.add_child(best_label)
@@ -1263,7 +1280,9 @@ func _make_label(value: String, size: int, color: Color) -> Label:
 	label.text = value
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.clip_text = true
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return label
 
 func _make_button(parent: Control, value: String, position: Vector2, minimum: Vector2) -> Button:
