@@ -38,10 +38,10 @@ func _initialize() -> void:
 	var touch_down := InputEventScreenTouch.new()
 	touch_down.pressed = true
 	touch_down.position = Vector2(180.0, 600.0)
-	instance.call("_unhandled_input", touch_down)
+	instance.call("_input", touch_down)
 	var finger_drag := InputEventScreenDrag.new()
 	finger_drag.position = Vector2(225.0, 600.0)
-	instance.call("_unhandled_input", finger_drag)
+	instance.call("_input", finger_drag)
 	if str(instance.get("current_action")) != "right":
 		push_error("Arrastar o dedo não controla o movimento lateral.")
 		quit(1)

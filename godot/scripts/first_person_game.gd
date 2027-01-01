@@ -1044,7 +1044,7 @@ func _update_confetti(delta: float) -> void:
 			item["x"] = randf() * _get_view_size().x
 		confetti[i] = item
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_LEFT, KEY_A: _set_action("left", false); held_inputs["left"] = true
