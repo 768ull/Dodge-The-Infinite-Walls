@@ -34,6 +34,7 @@ var touch_controls_enabled := true
 var gyro_enabled := false
 
 var elapsed_time := 0.0
+var beat_step := 0
 var world_scroll := 0.0
 var current_speed := 2.35
 var beat_accum := 0.0
