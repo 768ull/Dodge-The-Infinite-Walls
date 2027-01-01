@@ -54,6 +54,7 @@ var save_data := ConfigFile.new()
 var sample_player: AudioStreamPlayer
 var sample_playback: AudioStreamGeneratorPlayback
 var audio_phase := 0.0
+var beat_timer := 0.0
 var swipe_start := Vector2.ZERO
 var swipe_active := false
 var _ui_message := ""
@@ -107,6 +108,42 @@ func _build_world() -> void:
 
 	_add_box(self, Vector3(-1.35, -0.005, -1.0), Vector3(0.035, 0.025, 145), Color("#3f5968"), 0.3, 0.7, true)
 	_add_box(self, Vector3(1.35, -0.005, -1.0), Vector3(0.035, 0.025, 145), Color("#3f5968"), 0.3, 0.7, true)
+	_add_box(self, Vector3(-3.35, -0.005, -48), Vector3(0.24, 0.045, 150), Color("#a83b16"), 0.18, 0.3, true)
+	_add_box(self, Vector3(3.35, -0.005, -48), Vector3(0.24, 0.045, 150), Color("#a83b16"), 0.18, 0.3, true)
+	for i in range(19):
+		if i % 3 == 0:
+			var torch_z := 2.0 - float(i) * 8.0
+			_build_torch(Vector3(-3.48, 2.6, torch_z), -1.0)
+			_build_torch(Vector3(3.48, 2.6, torch_z - 4.0), 1.0)
+
+
+func _build_torch(position: Vector3, side: float) -> void:
+	_add_box(self, position + Vector3(-side * 0.16, -0.22, 0.2), Vector3(0.22, 0.48, 0.32), Color("#202a38"), 0.8, 0.35)
+	_add_box(self, position + Vector3(-side * 0.16, -0.43, 0.2), Vector3(0.34, 0.08, 0.38), Color("#a96a2d"), 0.72, 0.3)
+	var flame := MeshInstance3D.new()
+	var flame_mesh := SphereMesh.new()
+	flame_mesh.radius = 0.2
+	flame_mesh.height = 0.58
+	flame.mesh = flame_mesh
+	flame.position = position + Vector3(-side * 0.16, 0.16, 0.28)
+	flame.scale = Vector3(0.65, 1.25, 0.65)
+	flame.material_override = _make_material(Color("#ff7929"), 0.05, 0.18, true)
+	add_child(flame)
+	var core := MeshInstance3D.new()
+	var core_mesh := SphereMesh.new()
+	core_mesh.radius = 0.11
+	core_mesh.height = 0.3
+	core.mesh = core_mesh
+	core.position = flame.position + Vector3(0, -0.06, 0.04)
+	core.material_override = _make_material(Color("#fff0a1"), 0.0, 0.18, true)
+	add_child(core)
+	var light := OmniLight3D.new()
+	light.position = flame.position
+	light.light_color = Color("#ff8a38")
+	light.light_energy = 1.45
+	light.omni_range = 7.0
+	light.shadow_enabled = false
+	add_child(light)
 
 func _build_player() -> void:
 	player = Node3D.new()
@@ -187,6 +224,56 @@ func _build_particles() -> void:
 	add_child(sample_player)
 	sample_player.play()
 	sample_playback = sample_player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+
+func _spawn_impact_burst() -> void:
+	var burst := CPUParticles3D.new()
+	burst.name = "ImpactBurst"
+	burst.position = player.position + Vector3(0, 1.15, -0.35)
+	burst.amount = 26
+	burst.lifetime = 0.62
+	burst.one_shot = true
+	burst.explosiveness = 0.92
+	burst.direction = Vector3(0.0, 0.6, -0.3)
+	burst.spread = 180.0
+	burst.initial_velocity_min = 1.8
+	burst.initial_velocity_max = 5.8
+	burst.gravity = Vector3(0, -5.5, 0)
+	burst.scale_amount_min = 0.025
+	burst.scale_amount_max = 0.085
+	burst.color = Color("#ff9d31")
+	var spark_mesh := SphereMesh.new()
+	spark_mesh.radius = 0.045
+	spark_mesh.height = 0.09
+	burst.mesh = spark_mesh
+	add_child(burst)
+	burst.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(burst.queue_free)
+
+func _spawn_confetti() -> void:
+	var colors := [Color("#ffcf45"), Color("#ff6737"), Color("#44d4ff"), Color("#d878ff"), Color("#7df2a5")]
+	for color in colors:
+		var confetti := CPUParticles3D.new()
+		confetti.name = "VictoryConfetti"
+		confetti.position = player.position + Vector3(0, 1.7, -0.8)
+		confetti.amount = 34
+		confetti.lifetime = 2.0
+		confetti.one_shot = true
+		confetti.explosiveness = 0.88
+		confetti.direction = Vector3(0, 1, 0)
+		confetti.spread = 180.0
+		confetti.initial_velocity_min = 1.8
+		confetti.initial_velocity_max = 4.8
+		confetti.gravity = Vector3(0, -3.2, 0)
+		confetti.scale_amount_min = 0.04
+		confetti.scale_amount_max = 0.12
+		confetti.color = color
+		var paper_mesh := BoxMesh.new()
+		paper_mesh.size = Vector3(0.12, 0.08, 0.025)
+		confetti.mesh = paper_mesh
+		add_child(confetti)
+		confetti.emitting = true
+		get_tree().create_timer(2.6).timeout.connect(confetti.queue_free)
 
 func _make_material(color: Color, metallic: float, roughness: float, emissive: bool = false) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -616,6 +703,8 @@ func _finish_game(victory: bool) -> void:
 	result_stats.add_theme_font_size_override("font_size", 17)
 	result_panel.get_child(0).add_child(result_stats)
 	_play_tone(880.0 if victory else 150.0, 0.24, 0.18)
+	if victory:
+		_spawn_confetti()
 
 func _resolve_obstacle(obstacle_node: Node3D) -> void:
 	if bool(obstacle_node.get("resolved")):
@@ -636,6 +725,7 @@ func _resolve_obstacle(obstacle_node: Node3D) -> void:
 		hits += 1
 		if difficulty != "very_easy":
 			lives -= 1
+		_spawn_impact_burst()
 		if vibration_enabled:
 			Input.vibrate_handheld(55)
 		_play_tone(110.0, 0.16, 0.16)
@@ -666,6 +756,12 @@ func _process(delta: float) -> void:
 		phase_label.text = str(phase.get("bannerTop", "FASE"))
 		hint_label.text = str(phase.get("bannerMain", "DESVIE!"))
 		hint_label.add_theme_color_override("font_color", Color.from_string(str(phase.get("color", "#ffc04b")), Color("#ffc04b")))
+	var bpm := float(phase.get("bpm", 122))
+	beat_timer += delta
+	if beat_timer >= 60.0 / bpm:
+		beat_timer = fmod(beat_timer, 60.0 / bpm)
+		var bass_notes := [82.41, 98.0, 110.0, 73.42]
+		_play_tone(bass_notes[(maxi(1, int(phase.get("id", 1))) - 1) % bass_notes.size()], 0.055, 0.055)
 	world_speed = float(phase.get("speed", 2.5)) * 3.0 * speed_multiplier
 	spawn_gap = float(phase.get("spacing", 4.1)) * 3.0
 	for obstacle_node in active_obstacles.duplicate():
