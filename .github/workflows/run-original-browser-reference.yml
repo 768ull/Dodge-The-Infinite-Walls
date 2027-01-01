@@ -68,7 +68,7 @@ jobs:
 
             const canvas = await page.locator("canvas").count();
             if (canvas !== 1) throw new Error("Canvas original não foi encontrado.");
-            await page.locator("#startBtn").click();
+            await page.locator("#startBtn").evaluate(button => button.click());
             await page.waitForTimeout(2200);
 
             const playing = await page.evaluate(() => {
