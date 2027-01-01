@@ -86,12 +86,20 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Import project and verify GDScript
+      - name: Import Godot project
         working-directory: godot
         run: |
-          godot --headless --editor --path . --import
-          godot --headless --path . --script res://tests/smoke_test.gd
-          godot --headless --path . --script res://tests/quality_judge.gd
+          timeout 180s godot --headless --editor --path . --import
+
+      - name: Headless startup smoke test
+        working-directory: godot
+        run: |
+          timeout 90s godot --headless --path . --script res://tests/smoke_test.gd
+
+      - name: Automated gameplay and 3D obstacle judge
+        working-directory: godot
+        run: |
+          timeout 90s godot --headless --path . --script res://tests/quality_judge.gd
           test -s quality-report.json
 
       - name: Export debug APK

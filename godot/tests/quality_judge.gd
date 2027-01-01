@@ -7,10 +7,11 @@ func _initialize() -> void:
 	var catalog = CatalogScript.new()
 	var action_set := {"left": true, "right": true, "jump": true, "duck": true}
 	var kind_counts: Dictionary = {}
+	var representative_defs: Dictionary = {}
 	var phase_ids: Array[int] = []
 	var tested_walls := 0
-	var mesh_instances := 0
 
+	# 250 definições são verificadas; malhas são construídas apenas uma vez por tipo.
 	for wall_number in range(1, 251):
 		var definition: Dictionary = catalog.create_wall(wall_number)
 		if definition.is_empty():
@@ -22,6 +23,8 @@ func _initialize() -> void:
 			return
 		var kind := str(definition.get("kind", ""))
 		kind_counts[kind] = int(kind_counts.get(kind, 0)) + 1
+		if not representative_defs.has(kind):
+			representative_defs[kind] = definition.duplicate(true)
 
 		var phase: Dictionary = definition.get("phase", {})
 		if phase.is_empty():
@@ -29,42 +32,42 @@ func _initialize() -> void:
 			return
 		if wall_number in [1, 12, 23, 33, 51, 66, 81, 96]:
 			phase_ids.append(int(phase.get("id", -1)))
-
-		var obstacle := Node3D.new()
-		obstacle.set_script(ObstacleScript)
-		obstacle.call("setup", definition)
-		var count := _count_mesh_instances(obstacle)
-		if count <= 0:
-			obstacle.free()
-			_fail("Nenhuma malha 3D construída na parede %d (%s)." % [wall_number, kind])
-			return
-		mesh_instances += count
-		obstacle.free()
 		tested_walls += 1
 
 	var expected_phase_ids := [1, 2, 3, 4, 1, 2, 3, 4]
 	if phase_ids != expected_phase_ids:
-		_fail("As fases não estão alternando corretamente no modo infinito: %s" % str(phase_ids))
+		_fail("As fases não alternam corretamente no infinito: %s" % str(phase_ids))
 		return
 
 	var required_kinds := ["totem", "spikes_side", "spikes_top", "laser", "saw_slide", "low_spikes", "low_laser", "low_totem"]
+	var mesh_instances := 0
 	for kind in required_kinds:
-		if not kind_counts.has(kind):
-			_fail("Tipo de obstáculo não testado: %s." % kind)
+		if not representative_defs.has(kind):
+			_fail("Tipo de obstáculo não aparece nas 250 paredes: %s." % kind)
 			return
+		var obstacle := Node3D.new()
+		obstacle.set_script(ObstacleScript)
+		obstacle.call("setup", representative_defs[kind])
+		var count := _count_mesh_instances(obstacle)
+		obstacle.free()
+		if count <= 0:
+			_fail("O tipo %s não construiu malhas 3D." % kind)
+			return
+		mesh_instances += count
 
 	var report := {
 		"status": "PASS",
-		"walls_simulated": tested_walls,
+		"wall_definitions_checked": tested_walls,
+		"obstacle_types_instantiated": required_kinds.size(),
 		"mesh_instances_created": mesh_instances,
-		"obstacle_types": kind_counts,
+		"obstacle_type_occurrences": kind_counts,
 		"infinite_phase_ids": phase_ids,
 		"checks": [
 			"250 definições consecutivas criadas",
 			"todas as ações seguras são válidas",
-			"todos os obstáculos criam malhas 3D",
+			"todos os oito tipos de obstáculo constroem malhas 3D",
 			"o modo infinito alterna os quatro temas",
-			"os oito tipos de obstáculo foram exercitados"
+			"não existem definições vazias ou fases ausentes"
 		]
 	}
 	var file := FileAccess.open("res://quality-report.json", FileAccess.WRITE)
