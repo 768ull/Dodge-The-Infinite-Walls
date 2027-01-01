@@ -1,60 +1,59 @@
-# Dodge The Infinite Walls — Android nativo 3D
+# Dodge The Infinite Walls — Android nativo em primeira pessoa
 
-Esta pasta contém a reconstrução nativa em Godot. O jogo não usa WebView, HTML, CSS ou JavaScript em tempo de execução.
+A reconstrução Android usa Godot 4.8, sem WebView, sem HTML/JavaScript em tempo de execução e sem personagem visível à frente da câmera.
 
-## Estado
+## Referência original executada
 
-Primeiro protótipo 3D: corredor e jogador 3D, obstáculos geométricos, quatro ações, quatro fases, banco de 100 padrões infinitos, quatro dificuldades, HUD/menu, pausa, salvamento local, áudio gerado e partículas CPU.
+A fonte `Dodge The Infinite Walls.txt` foi aberta em Chromium com Playwright. O teste iniciou uma partida, registrou a visão durante o jogo e executou um desvio para a esquerda. A execução terminou sem erros JavaScript.
 
-O protótipo ainda precisa de validação visual e de jogabilidade em dispositivos físicos. Não trate esta etapa como versão final.
+- [Execução original no GitHub Actions](https://github.com/768ull/Dodge-The-Infinite-Walls/actions/runs/53198716697)
+- Artefato: `Dodge-The-Infinite-Walls-original-browser-reference`
+- Capturas incluídas: menu, partida em primeira pessoa e câmera deslocada para a esquerda.
 
-## Ferramentas fixadas
+O jogo original desenha uma perspectiva pseudo-3D num Canvas 2D; ele não usa um personagem 3D visível nem uma câmera atrás do jogador. A reconstrução nativa mantém esse princípio visual usando o desenho CanvasItem do Godot e projeção em perspectiva.
+
+## Implementação nativa
+
+Cena principal: `godot/scenes/main.tscn`
+
+Renderizador: `godot/scripts/first_person_game.gd`
+
+A cena usa um `Control` do Godot com desenho nativo. A posição lateral, o abaixamento, o pulo e a inclinação são aplicados ao ponto de vista do jogador. As paredes se aproximam da câmera; o jogador não aparece na tela.
+
+O corredor inclui paredes de pedra, teto, chão de lajotas, canais laterais de lava, pilares, tochas, brasas e efeitos de luz. Os obstáculos incluem rostos de pedra, espinhos, placas metálicas, lasers e serras. O objetivo é preservar a perspectiva e a composição do original, não transformá-lo num runner de terceira pessoa com meshes genéricos.
+
+## Regras preservadas
+
+- Quatro fases: paredes 1–11, 12–22, 23–32 e 33–50.
+- Modo infinito com 100 padrões, a partir da parede 51.
+- Quatro dificuldades: muito fácil, fácil, normal e insano.
+- Quatro vidas nos modos aplicáveis e regra especial do modo muito fácil.
+- Esquerda, direita, pular e abaixar.
+- Controles por toque, gestos, teclado e acelerômetro opcional.
+- HUD, pausa, recorde, continuação, salvamento local e efeitos.
+
+## Ferramentas
 
 - Godot Engine 4.8-stable.
-- Renderizador Compatibility (OpenGL ES 3.0 no Android).
-- Android SDK API 37 / Build Tools 37.0.0 / NDK 29.0.14206865. API 36 também entra na matriz de compatibilidade.
-- JDK 17.
-- LibGDX fica fora do APK e só será usado em testes Java isolados se houver necessidade concreta.
+- Renderização nativa de CanvasItem/Control com projeção em perspectiva.
+- Android SDK / target SDK 37.
+- Build Tools 37.0.0, NDK 29.0.14206865 e JDK 17.
+- APK ARM64 de depuração.
 
-## Preparar o ícone original
+LibGDX não está incorporado ao APK. Não há dois motores gráficos disputando a cena.
 
-Na raiz do repositório, execute:
+## Testes automatizados
 
-```sh
-python tools/prepare_android_assets.py
-```
+O GitHub Actions executa:
 
-Isso extrai o PNG de loja original, aplica um polimento leve sem alterar o desenho e gera os ícones adaptativos Android. O original não é sobrescrito; os mipmaps antigos ficam preservados em `assets/android_original/`.
+1. Testes dos dados das fases e padrões.
+2. Importação do projeto Godot.
+3. Smoke test de inicialização e início da partida.
+4. Juiz de primeira pessoa: 250 definições de parede, oito tipos de obstáculos, rotação das quatro fases, ausência de avatar visível e deslocamento da câmera.
+5. Exportação do APK, verificação da assinatura, nome do pacote e target SDK.
 
-## Abrir o projeto
+Última validação: [Native Android CI](https://github.com/768ull/Dodge-The-Infinite-Walls/actions/runs/53199466543).
 
-Abra a pasta `godot/` no Godot 4.8-stable. A primeira cena está em `scenes/main.tscn`.
+## Instalação e estado
 
-## Controles
-
-- Esquerda / A: desviar à esquerda.
-- Direita / D: desviar à direita.
-- Cima / W / Espaço: pular.
-- Baixo / S: abaixar.
-- Tela: botões, gestos e sensores opcionais.
-
-## Testes locais
-
-Na raiz:
-
-```sh
-python -m unittest discover -s tests -v
-```
-
-Com Godot instalado:
-
-```sh
-godot --headless --path godot --editor --import
-godot --headless --path godot --script res://tests/smoke_test.gd
-```
-
-## Exportação Android
-
-A configuração inicial está em `godot/export_presets.cfg`. No servidor, o workflow instala as versões fixadas de Godot, JDK e Android SDK, valida o projeto e tenta exportar um APK debug como artefato de CI. Nenhuma publicação automática em GitHub Releases está ativada nesta fase.
-
-O APK do CI só deve ser distribuído após testes em aparelho físico, revisão de controles, desempenho, ícone e assinatura.
+O APK de depuração é para testes iniciais. Os testes automatizados não substituem a avaliação em aparelho físico, sobretudo de enquadramento, desempenho, toque e legibilidade da interface.
